@@ -95,7 +95,8 @@ public partial class MainWindow
 
         // everything that wants the pill right now, most important first; the mouse wheel over the
         // pill switches between them (a Discord call and the music, a timer and a download…)
-        var lives = new List<(string Id, string? Icon, string? Text, double Ring, Brush Brush)>();
+        var lives = _liveActivities;
+        lives.Clear();
         if (!_recording.IsRecording)   // recording owns the pill (red dot + elapsed, see OnTick)
         {
             if (_gameMode && _stats.Last is { } gs)
@@ -139,7 +140,8 @@ public partial class MainWindow
         }
         var pick = lives.FirstOrDefault(l => l.Id == _liveChoice);
         if (pick.Id == null) { pick = lives.FirstOrDefault(); if (_liveChoice != null && lives.All(l => l.Id != _liveChoice)) _liveChoice = null; }
-        _liveIds = lives.Select(l => l.Id).ToList();
+        _liveIds.Clear();
+        foreach (var live in lives) _liveIds.Add(live.Id);
         if (pick.Id != null) { icon = pick.Icon; text = pick.Text; ring = pick.Ring; ringBrush = pick.Brush; }
         UpdateLiveDots(pick.Id);
         UpdateDiscordPill();
@@ -190,6 +192,7 @@ public partial class MainWindow
 
     private string? _liveChoice;            // the activity the user switched to with the wheel
     private List<string> _liveIds = [];
+    private readonly List<(string Id, string? Icon, string? Text, double Ring, Brush Brush)> _liveActivities = [];
 
     /// <summary>Wheel over the folded pill: next activity (or the previous one).</summary>
     private void SwitchLive(int step)
@@ -205,14 +208,34 @@ public partial class MainWindow
     /// <summary>Small dots under the pill's content: how many activities there are and which one is shown.</summary>
     private void UpdateLiveDots(string? current)
     {
-        LiveDots.Children.Clear();
-        LiveDots.Visibility = _liveIds.Count > 1 && _mode == Mode.Compact ? Visibility.Visible : Visibility.Collapsed;
-        if (_liveIds.Count < 2) return;
-        foreach (var id in _liveIds)
+        bool visible = _liveIds.Count > 1 && _mode == Mode.Compact;
+        LiveDots.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+
+        // UpdateLive runs four times a second. Reuse the existing WPF elements instead of recreating them.
+        while (LiveDots.Children.Count > _liveIds.Count)
+            LiveDots.Children.RemoveAt(LiveDots.Children.Count - 1);
+
+        while (LiveDots.Children.Count < _liveIds.Count)
         {
-            var dot = new System.Windows.Shapes.Ellipse { Width = id == current ? 5 : 3.5, Height = id == current ? 5 : 3.5, Margin = new Thickness(1.5, 0, 1.5, 0), VerticalAlignment = VerticalAlignment.Center };
-            dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, id == current ? "Fg" : "Fg3");
-            LiveDots.Children.Add(dot);
+            LiveDots.Children.Add(new System.Windows.Shapes.Ellipse
+            {
+                Margin = new Thickness(1.5, 0, 1.5, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+        }
+
+        for (int i = 0; i < _liveIds.Count; i++)
+        {
+            var dot = (System.Windows.Shapes.Ellipse)LiveDots.Children[i];
+            bool selected = _liveIds[i] == current;
+            double size = selected ? 5 : 3.5;
+            if (dot.Width != size) dot.Width = size;
+            if (dot.Height != size) dot.Height = size;
+            if (dot.Tag is not bool wasSelected || wasSelected != selected)
+            {
+                dot.Tag = selected;
+                dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, selected ? "Fg" : "Fg3");
+            }
         }
     }
 
