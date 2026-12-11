@@ -2,6 +2,12 @@
 
 All notable changes to Atoll (formerly "Dynamic Island for Windows"). Русская версия каждого пункта — ниже английской.
 
+## 2.2.0 — 2026-12-11
+
+- **Atoll Connect preview.** A separate native WPF window pairs with the Android companion over the local network using a one-time QR code, explicit approval on Windows, TLS, and certificate pinning. This first preview establishes and maintains a protected device session; internet relay, screen streaming, remote input, and file transfer are not included yet.
+- **Less UI churn.** Reuse live-activity data and existing activity-dot visuals instead of allocating a new list and rebuilding WPF elements on every 250 ms update.
+- **Cleaner shutdown.** Stop the island's recurring UI timers and wake the glass worker when Atoll closes, without changing animation timing while the app is running.
+
 ## 2.1.1 — 2026-11-24
 
 - **Less load in full-screen games.** In 2.1.0 the glass kept taking pictures of the screen 4–5 times a second over a game, and the island kept redrawing with the music and re-raising itself; this could show up as small freezes. With a full-screen game in front the island now takes no pictures (it turns solid), stops its waves, equaliser and pull to the cursor, re-raises itself only when the game has really covered it, and the FPS pill changes once a second and doesn't resize for every digit. Measured on a test window: pictures 4.6 → 0 a second, island redraws 84 → 0 a second, music playing. Everything comes back when you leave the game. Games in an ordinary window are not recognised.
