@@ -379,6 +379,8 @@ Made with love for the little things · [MIT License](LICENSE)
 
 ## Atoll Connect (preview)
 
-A native Windows/Android companion is being developed in the `feature/atoll-connect-and-performance` branch. The current preview supports explicit QR pairing on a local network, TLS certificate pinning, bidirectional file transfer with SHA-256 verification, clipboard text transfer, Android battery status, optional Android notification forwarding, and a find-phone ring command. The Android project is in `android/`.
+Atoll Connect pairs with a phone through its regular browser — **no Android app or APK installation is required**. Open Connect in Atoll on Windows, scan the QR code with the phone camera, open the local page, then approve the connection on the PC. Both devices must be on the same Wi-Fi network.
 
-Internet relay and screen streaming/remote input are not included yet. See [android/README.md](android/README.md) for build instructions and current limitations.
+The current browser preview supports one-time QR pairing, explicit Windows approval, phone-to-PC file transfer (up to 50 MB per file), and clipboard text transfer. Received files are saved in `Documents/Atoll Received`. The native Android project remains in the repository as legacy/optional source and is not required for pairing.
+
+Internet relay, persistent trusted devices, bidirectional screen streaming, and remote input are not included yet.
