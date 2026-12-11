@@ -144,7 +144,7 @@ public sealed class AtollConnectWebHost : IAsyncDisposable
         WebSocketReceiveResult result;
         do
         {
-            result = await socket.ReceiveAsync(buffer, ct);
+            result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), ct);
             if (result.MessageType == WebSocketMessageType.Close) throw new WebSocketException("Closed");
             if (result.MessageType != WebSocketMessageType.Text || ms.Length + result.Count > 70L * 1024 * 1024)
                 throw new InvalidDataException("Недопустиме повідомлення.");
@@ -153,10 +153,10 @@ public sealed class AtollConnectWebHost : IAsyncDisposable
         return Encoding.UTF8.GetString(ms.ToArray());
     }
 
-    private static Task SendAsync(WebSocket socket, object value, CancellationToken ct)
+    private static async Task SendAsync(WebSocket socket, object value, CancellationToken ct)
     {
         var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value));
-        return socket.SendAsync(bytes, WebSocketMessageType.Text, true, ct);
+        await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct);
     }
 
     private const string Page = """
