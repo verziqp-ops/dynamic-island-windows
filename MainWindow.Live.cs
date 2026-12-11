@@ -209,16 +209,63 @@ public partial class MainWindow
     }
 
     /// <summary>Small dots under the pill's content: how many activities there are and which one is shown.</summary>
+    private readonly List<System.Windows.Shapes.Ellipse> _liveDotElements = [];
+    private string[] _liveDotIds = [];
+    private string? _liveDotCurrent;
+
     private void UpdateLiveDots(string? current)
     {
-        LiveDots.Children.Clear();
-        LiveDots.Visibility = _liveIds.Count > 1 && _mode == Mode.Compact && !Vertical ? Visibility.Visible : Visibility.Collapsed;
-        if (_liveIds.Count < 2) return;
-        foreach (var id in _liveIds)
+        bool visible = _liveIds.Count > 1 && _mode == Mode.Compact && !Vertical;
+        LiveDots.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (!visible) return;
+
+        // The activity set changes rarely. Keep its visual elements and only update the selected dot;
+        // rebuilding the StackPanel every 250 ms creates avoidable WPF layout and resource churn.
+        bool sameSet = _liveDotIds.Length == _liveIds.Count;
+        if (sameSet)
         {
-            var dot = new System.Windows.Shapes.Ellipse { Width = id == current ? 5 : 3.5, Height = id == current ? 5 : 3.5, Margin = new Thickness(1.5, 0, 1.5, 0), VerticalAlignment = VerticalAlignment.Center };
-            dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, id == current ? "Fg" : "Fg3");
-            LiveDots.Children.Add(dot);
+            for (int i = 0; i < _liveIds.Count; i++)
+                if (!string.Equals(_liveDotIds[i], _liveIds[i], StringComparison.Ordinal))
+                {
+                    sameSet = false;
+                    break;
+                }
+        }
+
+        if (!sameSet)
+        {
+            LiveDots.Children.Clear();
+            _liveDotElements.Clear();
+            _liveDotIds = _liveIds.ToArray();
+            foreach (var id in _liveDotIds)
+            {
+                var dot = new System.Windows.Shapes.Ellipse
+                {
+                    Width = 3.5,
+                    Height = 3.5,
+                    Margin = new Thickness(1.5, 0, 1.5, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Fg3");
+                _liveDotElements.Add(dot);
+                LiveDots.Children.Add(dot);
+            }
+            _liveDotCurrent = null;
+        }
+
+        if (string.Equals(_liveDotCurrent, current, StringComparison.Ordinal)) return;
+        _liveDotCurrent = current;
+        for (int i = 0; i < _liveDotElements.Count; i++)
+        {
+            bool selected = string.Equals(_liveDotIds[i], current, StringComparison.Ordinal);
+            var dot = _liveDotElements[i];
+            double size = selected ? 5 : 3.5;
+            if (dot.Width != size)
+            {
+                dot.Width = size;
+                dot.Height = size;
+            }
+            dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, selected ? "Fg" : "Fg3");
         }
     }
 

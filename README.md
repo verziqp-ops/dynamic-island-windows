@@ -375,3 +375,12 @@ Every push is built by GitHub Actions; the ready zip is under **Actions → arti
 Made with love for the little things · [MIT License](LICENSE)
 
 </div>
+
+
+## Atoll Connect (preview)
+
+Atoll Connect pairs with a phone through its regular browser — **no Android app or APK installation is required**. Open Connect in Atoll on Windows, scan the QR code with the phone camera, open the local page, then approve the connection on the PC. Both devices must be on the same Wi-Fi network.
+
+The current browser preview supports one-time QR pairing, explicit Windows approval, file transfer in both directions (up to 50 MB per file), text transfer in both directions, and explicit session termination from either side. Files received by Windows are saved in `Documents/Atoll Received`. Browser clipboard APIs are permission- and secure-context-dependent; the page also provides a manual text field fallback. The native Android project remains in the repository as legacy/optional source and is not required for pairing.
+
+Internet relay, persistent trusted devices, bidirectional screen streaming, and remote input are not included yet.
