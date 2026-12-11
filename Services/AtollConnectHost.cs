@@ -169,50 +169,54 @@ public sealed class AtollConnectHost : IAsyncDisposable
     private async Task ReceiveFileAsync(Stream stream, JsonElement message, CancellationToken ct)
     {
         await _transferGate.WaitAsync(ct);
-        await _writeGate.WaitAsync(ct);
         try
         {
-            string name = message.TryGetProperty("name", out var n) ? Path.GetFileName(n.GetString() ?? "file.bin") : "file.bin";
-            long size = message.TryGetProperty("size", out var s) ? s.GetInt64() : -1;
-            string expectedHash = message.TryGetProperty("sha256", out var h) ? h.GetString() ?? "" : "";
-            if (size < 0 || size > MaxFileBytes || expectedHash.Length != 64)
-            {
-                await WriteJsonAsync(stream, new { type = "error", message = "Invalid file metadata" }, ct);
-                return;
-            }
-
-            string temp = Path.Combine(_receiveFolder, Guid.NewGuid().ToString("N") + ".part");
-            string stem = $"{Path.GetFileNameWithoutExtension(name)}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
-            string destination = Path.Combine(_receiveFolder, stem[..Math.Min(80, stem.Length)] + Path.GetExtension(name));
+            await _writeGate.WaitAsync(ct);
             try
             {
-                await WriteJsonAsync(stream, new { type = "ready" }, ct);
-                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-                await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                string name = message.TryGetProperty("name", out var n) ? Path.GetFileName(n.GetString() ?? "file.bin") : "file.bin";
+                long size = message.TryGetProperty("size", out var s) ? s.GetInt64() : -1;
+                string expectedHash = message.TryGetProperty("sha256", out var h) ? h.GetString() ?? "" : "";
+                if (size < 0 || size > MaxFileBytes || expectedHash.Length != 64)
                 {
-                    byte[] buffer = new byte[128 * 1024];
-                    long remaining = size;
-                    while (remaining > 0)
-                    {
-                        int read = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)), ct);
-                        if (read == 0) throw new EndOfStreamException("File transfer ended early");
-                        await output.WriteAsync(buffer.AsMemory(0, read), ct);
-                        hash.AppendData(buffer, 0, read);
-                        remaining -= read;
-                    }
-                    await output.FlushAsync(ct);
+                    await WriteJsonAsync(stream, new { type = "error", message = "Invalid file metadata" }, ct);
+                    return;
                 }
 
-                string actualHash = Convert.ToHexString(hash.GetHashAndReset());
-                if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(actualHash), Encoding.ASCII.GetBytes(expectedHash.ToUpperInvariant())))
-                    throw new InvalidDataException("SHA-256 mismatch");
-                File.Move(temp, destination, false);
-                FileReceived?.Invoke(destination);
-                await WriteJsonAsync(stream, new { type = "complete", name, size, sha256 = actualHash }, ct);
+                string temp = Path.Combine(_receiveFolder, Guid.NewGuid().ToString("N") + ".part");
+                string stem = $"{Path.GetFileNameWithoutExtension(name)}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
+                string destination = Path.Combine(_receiveFolder, stem[..Math.Min(80, stem.Length)] + Path.GetExtension(name));
+                try
+                {
+                    await WriteJsonAsync(stream, new { type = "ready" }, ct);
+                    using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                    await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                    {
+                        byte[] buffer = new byte[128 * 1024];
+                        long remaining = size;
+                        while (remaining > 0)
+                        {
+                            int read = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)), ct);
+                            if (read == 0) throw new EndOfStreamException("File transfer ended early");
+                            await output.WriteAsync(buffer.AsMemory(0, read), ct);
+                            hash.AppendData(buffer, 0, read);
+                            remaining -= read;
+                        }
+                        await output.FlushAsync(ct);
+                    }
+
+                    string actualHash = Convert.ToHexString(hash.GetHashAndReset());
+                    if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(actualHash), Encoding.ASCII.GetBytes(expectedHash.ToUpperInvariant())))
+                        throw new InvalidDataException("SHA-256 mismatch");
+                    File.Move(temp, destination, false);
+                    FileReceived?.Invoke(destination);
+                    await WriteJsonAsync(stream, new { type = "complete", name, size, sha256 = actualHash }, ct);
+                }
+                catch { try { File.Delete(temp); } catch { } throw; }
             }
-            catch { try { File.Delete(temp); } catch { } throw; }
+            finally { _writeGate.Release(); }
         }
-        finally { _writeGate.Release(); _transferGate.Release(); }
+        finally { _transferGate.Release(); }
     }
 
     public async Task SendFileAsync(string path, CancellationToken ct = default)
@@ -221,25 +225,29 @@ public sealed class AtollConnectHost : IAsyncDisposable
         var file = new FileInfo(path);
         if (!file.Exists || file.Length > MaxFileBytes) throw new InvalidOperationException("Файл відсутній або перевищує 1 ГБ.");
         await _transferGate.WaitAsync(ct);
-        await _writeGate.WaitAsync(ct);
         try
         {
-            await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            string hash = Convert.ToHexString(await SHA256.HashDataAsync(input, ct));
-            input.Position = 0;
-            _replyWaiter = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            await WriteJsonAsync(stream, new { type = "incomingFile", name = file.Name, size = file.Length, sha256 = hash }, ct);
-            string ready = await _replyWaiter.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
-            using (var response = JsonDocument.Parse(ready))
-                if (response.RootElement.GetProperty("type").GetString() != "ready") throw new IOException("Телефон не прийняв файл.");
-            _replyWaiter = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            await input.CopyToAsync(stream, 128 * 1024, ct);
-            await stream.FlushAsync(ct);
-            string complete = await _replyWaiter.Task.WaitAsync(TimeSpan.FromMinutes(5), ct);
-            using var result = JsonDocument.Parse(complete);
-            if (result.RootElement.GetProperty("type").GetString() != "complete") throw new IOException("Передача не завершилася.");
+            await _writeGate.WaitAsync(ct);
+            try
+            {
+                await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                string hash = Convert.ToHexString(await SHA256.HashDataAsync(input, ct));
+                input.Position = 0;
+                _replyWaiter = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                await WriteJsonAsync(stream, new { type = "incomingFile", name = file.Name, size = file.Length, sha256 = hash }, ct);
+                string ready = await _replyWaiter.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+                using (var response = JsonDocument.Parse(ready))
+                    if (response.RootElement.GetProperty("type").GetString() != "ready") throw new IOException("Телефон не прийняв файл.");
+                _replyWaiter = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                await input.CopyToAsync(stream, 128 * 1024, ct);
+                await stream.FlushAsync(ct);
+                string complete = await _replyWaiter.Task.WaitAsync(TimeSpan.FromMinutes(5), ct);
+                using var result = JsonDocument.Parse(complete);
+                if (result.RootElement.GetProperty("type").GetString() != "complete") throw new IOException("Передача не завершилася.");
+            }
+            finally { _replyWaiter = null; _writeGate.Release(); }
         }
-        finally { _replyWaiter = null; _writeGate.Release(); _transferGate.Release(); }
+        finally { _transferGate.Release(); }
     }
 
     public async Task SendClipboardAsync(string text, CancellationToken ct = default)
