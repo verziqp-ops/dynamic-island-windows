@@ -14,12 +14,35 @@ public sealed class AtollConnectWebHost : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly string _token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
     private Task? _loop;
+    private WebSocket? _activeSocket;
+    private readonly SemaphoreSlim _sendGate = new(1, 1);
 
     public event Func<string, Task<bool>>? PairingRequested;
     public event Action<string>? StatusChanged;
     public event Action<string>? FileReceived;
     public event Action<string>? ClipboardReceived;
     public string PairingUrl { get; }
+    public bool IsConnected => _activeSocket?.State == WebSocketState.Open;
+
+    public async Task SendFileToPhoneAsync(string path, CancellationToken ct = default)
+    {
+        var info = new FileInfo(path);
+        if (info.Length > 50L * 1024 * 1024) throw new InvalidDataException("Максимальний розмір файлу — 50 МБ.");
+        var data = await File.ReadAllBytesAsync(path, ct);
+        await SendToPhoneAsync(new { type = "fileFromPc", name = info.Name, data = Convert.ToBase64String(data) }, ct);
+    }
+
+    public Task SendClipboardToPhoneAsync(string value, CancellationToken ct = default) =>
+        SendToPhoneAsync(new { type = "clipboardFromPc", text = value }, ct);
+
+    private async Task SendToPhoneAsync(object payload, CancellationToken ct)
+    {
+        var socket = _activeSocket;
+        if (socket?.State != WebSocketState.Open) throw new InvalidOperationException("Телефон не підключений.");
+        await _sendGate.WaitAsync(ct);
+        try { await SendAsync(socket, payload, ct); }
+        finally { _sendGate.Release(); }
+    }
 
     public AtollConnectWebHost()
     {
@@ -104,6 +127,7 @@ public sealed class AtollConnectWebHost : IAsyncDisposable
                 }
 
                 await SendAsync(socket, new { type = "paired" }, ct);
+                _activeSocket = socket;
                 StatusChanged?.Invoke($"Підключено через браузер: {device}");
                 while (socket.State == WebSocketState.Open && !ct.IsCancellationRequested)
                 {
@@ -133,7 +157,7 @@ public sealed class AtollConnectWebHost : IAsyncDisposable
             catch (OperationCanceledException) { }
             catch (WebSocketException) { }
             catch (Exception ex) { StatusChanged?.Invoke("Помилка браузерного з'єднання: " + ex.Message); }
-            finally { StatusChanged?.Invoke("Телефон від'єднався."); }
+            finally { if (ReferenceEquals(_activeSocket, socket)) _activeSocket = null; StatusChanged?.Invoke("Телефон від'єднався."); }
         }
     }
 
@@ -176,7 +200,7 @@ button,.pick{width:100%;border:0;border-radius:13px;padding:13px;background:#ed6
 const token=new URLSearchParams(location.search).get('token');const state=document.querySelector('#state'),hint=document.querySelector('#hint'),tools=document.querySelector('#tools'),result=document.querySelector('#result');
 const ws=new WebSocket('ws://'+location.host+'/ws');
 ws.onopen=()=>ws.send(JSON.stringify({type:'pair',token,device:navigator.userAgent.includes('Android')?'Android':'Телефон'}));
-ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='paired'){state.textContent='Підключено';hint.textContent='Зв’язок активний. Можеш передавати файли та текст.';tools.classList.remove('hidden')}else if(m.type==='rejected'){state.textContent='Відхилено';hint.textContent='Підключення не підтверджено на комп’ютері.'}else if(m.type==='error'){state.textContent='Помилка';hint.textContent=m.message}else if(m.type==='fileDone')result.textContent='Файл передано: '+m.name;else if(m.type==='clipboardDone')result.textContent='Текст надіслано на ПК.'};
+ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='paired'){state.textContent='Підключено';hint.textContent='Зв’язок активний. Можеш передавати файли та текст.';tools.classList.remove('hidden')}else if(m.type==='rejected'){state.textContent='Відхилено';hint.textContent='Підключення не підтверджено на комп’ютері.'}else if(m.type==='error'){state.textContent='Помилка';hint.textContent=m.message}else if(m.type==='fileDone')result.textContent='Файл передано: '+m.name;else if(m.type==='clipboardDone')result.textContent='Текст надіслано на ПК.';else if(m.type==='fileFromPc'){const raw=atob(m.data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes]));a.download=m.name;a.click();URL.revokeObjectURL(a.href);result.textContent='Отримано файл із ПК: '+m.name}else if(m.type==='clipboardFromPc'){navigator.clipboard.writeText(m.text).then(()=>result.textContent='Буфер обміну оновлено з ПК.').catch(()=>result.textContent='Браузер не дозволив записати буфер обміну.')}};
 ws.onclose=()=>{state.textContent='Від’єднано';hint.textContent='Онови сторінку, щоб підключитися знову.'};
 document.querySelector('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>50*1024*1024){result.textContent='Файл завеликий. Ліміт — 50 МБ.';return}result.textContent='Передавання…';const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(f)});ws.send(JSON.stringify({type:'file',name:f.name,data}))};
 document.querySelector('#clip').onclick=async()=>{try{const text=await navigator.clipboard.readText();ws.send(JSON.stringify({type:'clipboard',text}))}catch{result.textContent='Браузер не дозволив доступ до буфера обміну.'}};
