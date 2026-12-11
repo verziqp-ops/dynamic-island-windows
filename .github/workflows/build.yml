@@ -102,3 +102,8 @@ jobs:
           gradle-version: '8.9'
       - name: Build Android companion
         run: gradle -p android assembleDebug
+      - name: Upload Android companion APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AtollConnect-Android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
