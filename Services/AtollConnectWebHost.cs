@@ -32,6 +32,15 @@ public sealed class AtollConnectWebHost : IAsyncDisposable
         await SendToPhoneAsync(new { type = "fileFromPc", name = info.Name, data = Convert.ToBase64String(data) }, ct);
     }
 
+    public async Task DisconnectPhoneAsync(CancellationToken ct = default)
+    {
+        var socket = _activeSocket;
+        if (socket?.State == WebSocketState.Open)
+        {
+            try { await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Disconnected by PC", ct); } catch { }
+        }
+    }
+
     public Task SendClipboardToPhoneAsync(string value, CancellationToken ct = default) =>
         SendToPhoneAsync(new { type = "clipboardFromPc", text = value }, ct);
 
@@ -151,6 +160,9 @@ public sealed class AtollConnectWebHost : IAsyncDisposable
                             ClipboardReceived?.Invoke(root.GetProperty("text").GetString() ?? "");
                             await SendAsync(socket, new { type = "clipboardDone" }, ct);
                             break;
+                        case "disconnect":
+                            await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Disconnected by phone", ct);
+                            return;
                     }
                 }
             }
@@ -195,15 +207,15 @@ button,.pick{width:100%;border:0;border-radius:13px;padding:13px;background:#ed6
 .pick{display:block;text-align:center;background:#343a4a;color:#f5f5f8}.muted{font-size:12px;color:#858da0}.hidden{display:none}input{display:none}
 </style><main><div class="brand"><div class="dot"></div><div><h1>Atoll Connect</h1><div class="muted">З'єднання з комп'ютером</div></div></div>
 <div class="pill" id="state">Підключення…</div><p id="hint">Зачекай, поки Atoll підтвердить з'єднання на комп'ютері.</p>
-<section id="tools" class="hidden"><label class="pick" for="file">Надіслати файл на ПК</label><input id="file" type="file"><button id="clip">Надіслати текст із буфера обміну</button><p class="muted" id="result">Файли до 50 МБ. Обидва пристрої мають бути в одній Wi-Fi мережі.</p></section></main>
+<section id="tools" class="hidden"><label class="pick" for="file">Надіслати файл на ПК</label><input id="file" type="file"><textarea id="text" placeholder="Введи текст для передавання на ПК" style="width:100%;min-height:84px;margin-top:12px;border:1px solid #484e60;border-radius:12px;background:#171b25;color:#f3f4f8;padding:12px;font:inherit"></textarea><button id="clip">Надіслати текст на ПК</button><button id="disconnect" style="background:#3b303b;color:#ffc0d8">Від’єднати телефон</button><p class="muted" id="result">Файли до 50 МБ. Обидва пристрої мають бути в одній Wi-Fi мережі.</p></section></main>
 <script>
 const token=new URLSearchParams(location.search).get('token');const state=document.querySelector('#state'),hint=document.querySelector('#hint'),tools=document.querySelector('#tools'),result=document.querySelector('#result');
 const ws=new WebSocket('ws://'+location.host+'/ws');
 ws.onopen=()=>ws.send(JSON.stringify({type:'pair',token,device:navigator.userAgent.includes('Android')?'Android':'Телефон'}));
-ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='paired'){state.textContent='Підключено';hint.textContent='Зв’язок активний. Можеш передавати файли та текст.';tools.classList.remove('hidden')}else if(m.type==='rejected'){state.textContent='Відхилено';hint.textContent='Підключення не підтверджено на комп’ютері.'}else if(m.type==='error'){state.textContent='Помилка';hint.textContent=m.message}else if(m.type==='fileDone')result.textContent='Файл передано: '+m.name;else if(m.type==='clipboardDone')result.textContent='Текст надіслано на ПК.';else if(m.type==='fileFromPc'){const raw=atob(m.data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes]));a.download=m.name;a.click();URL.revokeObjectURL(a.href);result.textContent='Отримано файл із ПК: '+m.name}else if(m.type==='clipboardFromPc'){navigator.clipboard.writeText(m.text).then(()=>result.textContent='Буфер обміну оновлено з ПК.').catch(()=>result.textContent='Браузер не дозволив записати буфер обміну.')}};
+ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='paired'){state.textContent='Підключено';hint.textContent='Зв’язок активний. Можеш передавати файли та текст.';tools.classList.remove('hidden')}else if(m.type==='rejected'){state.textContent='Відхилено';hint.textContent='Підключення не підтверджено на комп’ютері.'}else if(m.type==='error'){state.textContent='Помилка';hint.textContent=m.message}else if(m.type==='fileDone')result.textContent='Файл передано: '+m.name;else if(m.type==='clipboardDone')result.textContent='Текст надіслано на ПК.';else if(m.type==='fileFromPc'){const raw=atob(m.data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes]));a.download=m.name;a.click();URL.revokeObjectURL(a.href);result.textContent='Отримано файл із ПК: '+m.name}else if(m.type==='clipboardFromPc'){document.querySelector('#text').value=m.text;navigator.clipboard?.writeText(m.text).then(()=>result.textContent='Текст отримано з ПК.').catch(()=>result.textContent='Текст отримано з ПК; скопіюй його вручну за потреби.')}};
 ws.onclose=()=>{state.textContent='Від’єднано';hint.textContent='Онови сторінку, щоб підключитися знову.'};
 document.querySelector('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>50*1024*1024){result.textContent='Файл завеликий. Ліміт — 50 МБ.';return}result.textContent='Передавання…';const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(f)});ws.send(JSON.stringify({type:'file',name:f.name,data}))};
-document.querySelector('#clip').onclick=async()=>{try{const text=await navigator.clipboard.readText();ws.send(JSON.stringify({type:'clipboard',text}))}catch{result.textContent='Браузер не дозволив доступ до буфера обміну.'}};
+document.querySelector('#clip').onclick=async()=>{let text=document.querySelector('#text').value;if(!text){try{text=await navigator.clipboard.readText()}catch{}}if(!text){result.textContent='Введи текст у поле вище.';return}ws.send(JSON.stringify({type:'clipboard',text}));};document.querySelector('#disconnect').onclick=()=>{ws.send(JSON.stringify({type:'disconnect'}));ws.close();};
 </script></html>
 """;
 
