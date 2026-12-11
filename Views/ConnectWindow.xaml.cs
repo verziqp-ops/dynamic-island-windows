@@ -67,6 +67,15 @@ public partial class ConnectWindow : Window
     }
 
 
+
+    private async void DisconnectPhone_Click(object sender, RoutedEventArgs e)
+    {
+        if (_host == null) return;
+        await _host.DisconnectPhoneAsync();
+        DeviceText.Text = "Телефон від’єднано";
+        StatusText.Text = "Сеанс завершено.";
+    }
+
     private async void SendFileToPhone_Click(object sender, RoutedEventArgs e)
     {
         if (_host == null || !_host.IsConnected) { StatusText.Text = "Спочатку підключи телефон."; return; }
