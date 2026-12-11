@@ -375,3 +375,10 @@ Every push is built by GitHub Actions; the ready zip is under **Actions → arti
 Made with love for the little things · [MIT License](LICENSE)
 
 </div>
+
+
+## Atoll Connect (preview)
+
+A native Windows/Android companion is being developed in the `feature/atoll-connect-and-performance` branch. The current preview supports explicit QR pairing on a local network, TLS certificate pinning, bidirectional file transfer with SHA-256 verification, clipboard text transfer, Android battery status, optional Android notification forwarding, and a find-phone ring command. The Android project is in `android/`.
+
+Internet relay and screen streaming/remote input are not included yet. See [android/README.md](android/README.md) for build instructions and current limitations.

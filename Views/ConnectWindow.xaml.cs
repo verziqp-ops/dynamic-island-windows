@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 using ZXing;
 using ZXing.Common;
 using DynamicIsland.Services;
@@ -29,6 +30,13 @@ public partial class ConnectWindow : Window
             {
                 TransferText.Text = "Отримано: " + System.IO.Path.GetFileName(path);
             });
+            _host.ClipboardReceived += text => Dispatcher.BeginInvoke(() =>
+            {
+                if (!string.IsNullOrEmpty(text)) Clipboard.SetText(text);
+                TransferText.Text = "Буфер обміну отримано з телефона.";
+            });
+            _host.NotificationReceived += message => Dispatcher.BeginInvoke(() => TransferText.Text = "Сповіщення: " + message);
+            _host.DeviceStatusChanged += message => Dispatcher.BeginInvoke(() => StatusText.Text = message);
             _host.Start();
 
             var writer = new BarcodeWriterPixelData
@@ -60,6 +68,35 @@ public partial class ConnectWindow : Window
             return true;
         }
         return false;
+    }
+
+    private async void SendFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_host == null) return;
+        var dialog = new OpenFileDialog { Title = "Вибрати файл для телефона", CheckFileExists = true };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            StatusText.Text = "Передавання файлу на телефон…";
+            await _host.SendFileAsync(dialog.FileName);
+            TransferText.Text = "Надіслано: " + System.IO.Path.GetFileName(dialog.FileName);
+            StatusText.Text = "Передавання завершено.";
+        }
+        catch (Exception ex) { StatusText.Text = "Не вдалося надіслати файл: " + ex.Message; }
+    }
+
+    private async void SendClipboard_Click(object sender, RoutedEventArgs e)
+    {
+        if (_host == null || !Clipboard.ContainsText()) return;
+        try { await _host.SendClipboardAsync(Clipboard.GetText()); StatusText.Text = "Буфер обміну надіслано."; }
+        catch (Exception ex) { StatusText.Text = ex.Message; }
+    }
+
+    private async void RingPhone_Click(object sender, RoutedEventArgs e)
+    {
+        if (_host == null) return;
+        try { await _host.RingPhoneAsync(); StatusText.Text = "Команду пошуку телефона надіслано."; }
+        catch (Exception ex) { StatusText.Text = ex.Message; }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

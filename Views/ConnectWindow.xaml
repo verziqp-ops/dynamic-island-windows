@@ -26,6 +26,9 @@
           <StackPanel>
             <TextBlock x:Name="DeviceText" Text="Очікування телефону" FontSize="14"/>
             <TextBlock Text="Підключення приймається лише після підтвердження на ПК." Foreground="#A8ADBA" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0"/>
+            <Button Content="Надіслати файл на телефон" Margin="0,10,0,0" Padding="10,7" Background="#343B4B" Foreground="White" BorderThickness="0" Click="SendFile_Click"/>
+            <Button Content="Надіслати буфер обміну" Margin="0,6,0,0" Padding="10,7" Background="#343B4B" Foreground="White" BorderThickness="0" Click="SendClipboard_Click"/>
+            <Button Content="Знайти телефон" Margin="0,6,0,0" Padding="10,7" Background="#343B4B" Foreground="White" BorderThickness="0" Click="RingPhone_Click"/>
           </StackPanel>
         </Border>
         <TextBlock Text="ПЕРЕДАВАННЯ ФАЙЛІВ" Foreground="#9EA6B7" FontSize="11" FontWeight="SemiBold" Margin="0,18,0,0"/>

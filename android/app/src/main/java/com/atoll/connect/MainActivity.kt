@@ -2,6 +2,12 @@ package com.atoll.connect
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.content.ClipboardManager
+import android.provider.Settings
+import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -23,7 +29,6 @@ import com.google.mlkit.vision.common.InputImage
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
@@ -46,6 +51,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var cameraArea: LinearLayout
     private val cameraExecutor = Executors.newSingleThreadExecutor()
+    private val statusHandler = Handler(Looper.getMainLooper())
+    private val statusTicker = object : Runnable {
+        override fun run() {
+            sendBatteryStatus()
+            statusHandler.postDelayed(this, 30_000)
+        }
+    }
     private val worker = CoroutineScope(Dispatchers.Main)
     private val scanning = AtomicBoolean(false)
     private var connection: SSLSocket? = null
@@ -105,6 +117,19 @@ class MainActivity : AppCompatActivity() {
             tag = "send"
         }
         root.addView(sendButton)
+        root.addView(Button(this).apply {
+            text = "Надіслати буфер обміну на ПК"
+            setOnClickListener {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString()
+                if (!text.isNullOrEmpty()) AtollSocketClient.sendClipboard(text)
+                setStatus("Буфер обміну надіслано на ПК.")
+            }
+        })
+        root.addView(Button(this).apply {
+            text = "Увімкнути пересилання сповіщень"
+            setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        })
         root.addView(label("Підключення працює в одній локальній мережі. Передача захищена TLS із перевіркою сертифіката та SHA-256 файлу.", 12f, 0xFF9EA6B7.toInt()).apply {
             setPadding(0, 22, 0, 0)
         })
@@ -153,6 +178,9 @@ class MainActivity : AppCompatActivity() {
                 pairing = payload
                 setStatus("Підключення до комп'ютера… Підтверди запит у Windows.")
                 withContext(Dispatchers.IO) { openConnection(payload) }
+                connection?.let { AtollSocketClient.attach(it, applicationContext) }
+                statusHandler.post(statusTicker)
+                sendBatteryStatus()
                 setStatus("Підключено до Atoll. Можна надсилати файли.")
                 sendButton.isEnabled = true
             } catch (e: Exception) {
@@ -198,39 +226,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun sendSelectedFile(uri: Uri) {
         worker.launch {
-            val socket = connection ?: run { setStatus("Спочатку підключи телефон."); return@launch }
-            val temp = File(cacheDir, "atoll-send-${System.currentTimeMillis()}.tmp")
             try {
-                setStatus("Підготовка файлу…")
-                withContext(Dispatchers.IO) {
-                    contentResolver.openInputStream(uri).use { input ->
-                        requireNotNull(input) { "Не вдалося відкрити файл" }
-                        temp.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    val size = temp.length()
-                    val digest = MessageDigest.getInstance("SHA-256")
-                    FileInputStream(temp).use { input ->
-                        val buffer = ByteArray(128 * 1024)
-                        while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
-                    }
-                    val name = uri.lastPathSegment?.substringAfterLast('/')?.take(120) ?: temp.name
-                    writeLine(socket.outputStream, JSONObject()
-                        .put("type", "file").put("name", name).put("size", size)
-                        .put("sha256", digest.digest().joinToString("") { "%02X".format(it) }))
-                    val ready = JSONObject(readLine(socket.inputStream))
-                    if (ready.optString("type") != "ready") throw IllegalStateException(ready.optString("message", "ПК не прийняв файл"))
-                    FileInputStream(temp).use { input -> input.copyTo(socket.outputStream, 128 * 1024) }
-                    socket.outputStream.flush()
-                    val done = JSONObject(readLine(socket.inputStream))
-                    if (done.optString("type") != "complete") throw IllegalStateException(done.optString("message", "Передача не завершилась"))
-                }
+                setStatus("Передавання файлу на ПК…")
+                withContext(Dispatchers.IO) { AtollSocketClient.sendFile(uri, this@MainActivity, cacheDir) }
                 setStatus("Файл успішно передано на ПК.")
             } catch (e: Exception) {
-                connection?.close()
-                connection = null
                 setStatus("Помилка передачі: ${e.message}")
-            } finally { temp.delete() }
+            }
         }
+    }
+
+    private fun sendBatteryStatus() {
+        val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
+        val state = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        if (percent >= 0) AtollSocketClient.sendJson(JSONObject().put("type", "status").put("battery", percent)
+            .put("charging", state == BatteryManager.BATTERY_STATUS_CHARGING || state == BatteryManager.BATTERY_STATUS_FULL))
     }
 
     private fun writeLine(output: OutputStream, value: JSONObject) {
@@ -252,6 +265,8 @@ class MainActivity : AppCompatActivity() {
     private fun setStatus(message: String) = runOnUiThread { status.text = message }
 
     override fun onDestroy() {
+        statusHandler.removeCallbacks(statusTicker)
+        AtollSocketClient.detach()
         try { connection?.close() } catch (_: Exception) {}
         scanner.close()
         cameraExecutor.shutdown()
