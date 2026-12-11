@@ -3406,6 +3406,22 @@ public partial class MainWindow : Window
     {
         if (_shutDown) return;
         _shutDown = true;
+        _tick.Stop();
+        _gaze.Stop();
+        _watch.Stop();
+        _blink.Stop();
+        _expandDelay.Stop();
+        _collapseDelay.Stop();
+        _toastTimer.Stop();
+        _shrinkTimer.Stop();
+        if (_rendering)
+        {
+            CompositionTarget.Rendering -= OnRendering;
+            _rendering = false;
+        }
+        StopGlassLoop();
+        _stallTimer?.Dispose();
+        _stallTimer = null;
         for (int id = 1; id <= 7; id++) Native.UnregisterHotKey(_hwnd, id);
         Native.RemoveClipboardFormatListener(_hwnd);
         _sideToast?.Close();
@@ -4594,6 +4610,8 @@ public partial class MainWindow : Window
             Visible = true,
             ContextMenuStrip = new Forms.ContextMenuStrip(),
         };
+        _tray.ContextMenuStrip.Items.Add(L.T("Atoll Connect"), null, (_, _) => OpenConnect());
+        _tray.ContextMenuStrip.Items.Add(new Forms.ToolStripSeparator());
         _tray.ContextMenuStrip.Items.Add(L.T("Показать / спрятать  (Ctrl+Alt+I)"), null, (_, _) => ToggleHidden());
         _tray.ContextMenuStrip.Items.Add(L.T("Скриншот области  (Ctrl+Alt+S)"), null, (_, _) => _ = RunAction("region"));
         _tray.ContextMenuStrip.Items.Add(L.T("Выровнять по центру"), null, (_, _) => AlignIsland());
