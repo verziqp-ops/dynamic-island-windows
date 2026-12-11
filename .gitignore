@@ -20,3 +20,8 @@ Desktop.ini
 
 # machine-specific recording helpers
 tools/review2/
+
+# Android companion build output
+**/.gradle/
+android/AtollConnect/**/build/
+android/AtollConnect/local.properties
