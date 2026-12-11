@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 using ZXing;
 using ZXing.Common;
 using DynamicIsland.Services;
@@ -63,6 +64,32 @@ public partial class ConnectWindow : Window
             return true;
         }
         return false;
+    }
+
+
+    private async void SendFileToPhone_Click(object sender, RoutedEventArgs e)
+    {
+        if (_host == null || !_host.IsConnected) { StatusText.Text = "Спочатку підключи телефон."; return; }
+        var dialog = new OpenFileDialog { Title = "Вибрати файл для телефона", CheckFileExists = true };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            await _host.SendFileToPhoneAsync(dialog.FileName);
+            TransferText.Text = "Файл надіслано: " + System.IO.Path.GetFileName(dialog.FileName);
+        }
+        catch (Exception ex) { StatusText.Text = "Не вдалося надіслати файл: " + ex.Message; }
+    }
+
+    private async void SendClipboardToPhone_Click(object sender, RoutedEventArgs e)
+    {
+        if (_host == null || !_host.IsConnected) { StatusText.Text = "Спочатку підключи телефон."; return; }
+        try
+        {
+            var value = Clipboard.GetText();
+            await _host.SendClipboardToPhoneAsync(value);
+            TransferText.Text = "Текст надіслано на телефон.";
+        }
+        catch (Exception ex) { StatusText.Text = "Не вдалося надіслати текст: " + ex.Message; }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
