@@ -131,10 +131,10 @@ public sealed class LayoutFixer
 
     private enum JobKind { Check, Pause, Undo }
 
-    private sealed record Job(JobKind Kind, LayoutFix.Key[] Keys, IntPtr Layout, IntPtr Window, IntPtr Focus, long Real);
+    private sealed record Job(JobKind Kind, LayoutFix.Key[] Keys, IntPtr Layout, IntPtr Window, IntPtr Focus, long Real, int Clicks);
 
     /// <summary>How to put a fix back: delete what was typed in its place, type the original, switch back.</summary>
-    private sealed record Replaced(IntPtr Window, IntPtr Focus, long Real, string Typed, int Shown, IntPtr Back, string? Learn);
+    private sealed record Replaced(IntPtr Window, IntPtr Focus, long Real, int Clicks, string Typed, int Shown, IntPtr Back, string? Learn);
 
     /// <summary>One run between Start and Stop: the hook's thread and the thread that decides and types.</summary>
     private sealed class Run
@@ -144,16 +144,16 @@ public sealed class LayoutFixer
         private readonly ManualResetEventSlim _ready = new();
         private uint _hookThread;
 
-        // both threads: real key presses so far (the fix types only if none came after the word), and "the words
-        // noted are stale" (it typed)
+        // both threads: real key presses and clicks so far (the fix types only if none came after the word), and
+        // "the words noted are stale" (it typed)
         private long _real;
-        private int _resetAsked;
+        private int _clicks, _resetAsked;
 
         // the hook's thread only
         private readonly List<LayoutFix.Key> _keys = new(96);
         private IntPtr _window, _focus, _layout;
         private bool _skip, _pauseHeld, _failed;
-        private int _clicks, _clicksSeen;
+        private int _clicksSeen;
         private Native.HookProc? _proc;   // kept here: Windows calls it
         private IntPtr _raw;
 
@@ -180,7 +180,7 @@ public sealed class LayoutFixer
             _jobs.CompleteAdding();
         }
 
-        public void PostUndo() => Post(new Job(JobKind.Undo, [], IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0));
+        public void PostUndo() => Post(new Job(JobKind.Undo, [], IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0, 0));
 
         private void Post(Job job)
         {
@@ -227,7 +227,16 @@ public sealed class LayoutFixer
             uint size = 64;
             if (Native.GetRawInputData(handle, 0x10000003, _raw, ref size, 24) == uint.MaxValue) return;   // RID_INPUT, the x64 header
             if (Marshal.ReadInt32(_raw) != 0) return;   // RIM_TYPEMOUSE
-            if ((Marshal.ReadInt16(_raw, 28) & 0x155) != 0) _clicks++;   // usButtonFlags: a button went down
+            if ((Marshal.ReadInt16(_raw, 28) & 0x155) != 0 && !OverOwnWindow()) Interlocked.Increment(ref _clicks);   // usButtonFlags: a button went down
+        }
+
+        // the island's "put it back" note doesn't take the keyboard (MA_NOACTIVATE): a click there leaves the caret
+        // where it was, and must not stop the undo it asks for
+        private static bool OverOwnWindow()
+        {
+            if (!Native.GetCursorPos(out var p)) return false;
+            Native.GetWindowThreadProcessId(Native.WindowFromPoint(p), out uint pid);
+            return pid == OwnPid;
         }
 
         private IntPtr OnHook(int code, IntPtr wParam, IntPtr lParam)
@@ -266,7 +275,7 @@ public sealed class LayoutFixer
                 if (!Ready(window)) return false;
                 Context(window);
                 _pauseHeld = true;
-                Post(new Job(JobKind.Pause, [.. _keys], _layout, _window, _focus, Interlocked.Read(ref _real)));
+                Post(new Job(JobKind.Pause, [.. _keys], _layout, _window, _focus, Interlocked.Read(ref _real), _clicksSeen));
                 return true;
             }
             if (!down || vk is VK_SHIFT or VK_LSHIFT or VK_RSHIFT or VK_CAPITAL) return false;   // nothing typed yet
@@ -286,7 +295,7 @@ public sealed class LayoutFixer
                 bool word = _keys.Count > 0 && _keys[^1].Scan != LayoutFix.Space;
                 _keys.Add(new LayoutFix.Key(LayoutFix.Space, false, false));
                 Trim();
-                if (word) Post(new Job(JobKind.Check, [.. _keys], _layout, _window, _focus, Interlocked.Read(ref _real)));
+                if (word) Post(new Job(JobKind.Check, [.. _keys], _layout, _window, _focus, Interlocked.Read(ref _real), _clicksSeen));
                 return false;
             }
             if (!extended && LayoutFix.Typing(scan))
@@ -364,8 +373,8 @@ public sealed class LayoutFixer
             var fix = LayoutFix.Decide(job.Keys, typed, others, IsWord, _owner._keep);
             if (fix == null) return;
             var to = LayoutFix.GoOnIn(fix, job.Keys, _usedLast.TryGetValue(fix.To.Script, out var last) ? LayoutOf(last) : null, l => Dictionary(l) != null);
-            if (!Type(job.Window, job.Real, fix.Delete, fix.Text)) return;
-            _last = new Replaced(job.Window, job.Focus, job.Real, fix.Typed + " ", fix.Text.Length, job.Layout, fix.Word);
+            if (!Type(job.Window, job.Focus, job.Real, job.Clicks, fix.Delete, fix.Text)) return;
+            _last = new Replaced(job.Window, job.Focus, job.Real, job.Clicks, fix.Typed + " ", fix.Text.Length, job.Layout, fix.Word);
             Switch(job.Window, job.Focus, to.Handle);
             _owner.OnFixed(fix.Typed, fix.Meant);
         }
@@ -376,9 +385,9 @@ public sealed class LayoutFixer
             var typed = LayoutOf(job.Layout);
             if (typed == null || typed.Script.Length == 0 || Others(typed, withDictionary: false).FirstOrDefault() is not { } to) return;
             var fix = LayoutFix.Manual(job.Keys, typed, to);
-            if (fix == null || !Type(job.Window, job.Real, fix.Delete, fix.Text)) return;
+            if (fix == null || !Type(job.Window, job.Focus, job.Real, job.Clicks, fix.Delete, fix.Text)) return;
             var original = typed.Type(job.Keys, job.Keys.Length - fix.Delete, job.Keys.Length)!;
-            _last = new Replaced(job.Window, job.Focus, job.Real, original, fix.Text.Length, job.Layout, null);
+            _last = new Replaced(job.Window, job.Focus, job.Real, job.Clicks, original, fix.Text.Length, job.Layout, null);
             Switch(job.Window, job.Focus, to.Handle);
             _owner.OnFixed(fix.Typed, fix.Meant);
         }
@@ -387,16 +396,17 @@ public sealed class LayoutFixer
         {
             var u = _last;
             _last = null;
-            if (u == null || !Type(u.Window, u.Real, u.Shown, u.Typed)) return false;
+            if (u == null || !Type(u.Window, u.Focus, u.Real, u.Clicks, u.Shown, u.Typed)) return false;
             Switch(u.Window, u.Focus, u.Back);
             if (u.Learn != null) _owner.OnUndone(u.Learn);
             return true;
         }
 
-        /// <summary>Backspace over what is there and type the text — if no key was pressed since, and none is held.</summary>
-        private bool Type(IntPtr window, long real, int delete, string text)
+        /// <summary>Backspace over what is there and type the text — if no key or click came since, the same control has the keyboard, and no key is held.</summary>
+        private bool Type(IntPtr window, IntPtr focus, long real, int clicks, int delete, string text)
         {
-            if (Interlocked.Read(ref _real) != real || Native.GetForegroundWindow() != window) return false;
+            if (Interlocked.Read(ref _real) != real || Volatile.Read(ref _clicks) != clicks || Native.GetForegroundWindow() != window) return false;
+            if (Native.FocusOf(Native.GetWindowThreadProcessId(window, out _)) != focus) return false;
             // with Ctrl or Alt held Backspace would be a shortcut (Ctrl+Backspace deletes a word)
             if (Native.KeyDown(VK_CONTROL) || Native.KeyDown(VK_MENU) || Native.KeyDown(VK_LWIN) || Native.KeyDown(VK_RWIN)) return false;
             var inputs = new Native.INPUT[(delete + text.Length) * 2];

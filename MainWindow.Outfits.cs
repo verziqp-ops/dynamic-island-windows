@@ -17,6 +17,9 @@ public partial class MainWindow
     private IslandOutfit OutfitNow(string name) => new()
     {
         Name = name,
+        DesktopDockEnabled = _settings.DesktopDockEnabled,
+        DesktopDockAtTop = _settings.DesktopDockAtTop,
+        PauseDesktopWidgets = _settings.WidgetsPaused,
         Atelier = new Dictionary<string, string>(_settings.Atelier),
         Roundness = _settings.Roundness, Scale = _settings.IslandScale, Extra = _settings.PillExtra,
         PillClock = _settings.PillClock, Clock12 = _settings.Clock12, Seconds = _settings.ClockSeconds,
@@ -42,6 +45,20 @@ public partial class MainWindow
         if (_settings.ThemeId != o.ThemeId || _settings.DarkTheme != o.Dark || _settings.IslandColor != o.Island
             || _settings.AccentColor != o.Accent || _settings.Aura != o.Aura || _settings.Scene != o.Scene)
             ApplyThemePreset(new ThemePreset(o.ThemeId, o.Name, o.Dark, o.Island, o.Accent, o.Aura, o.Scene));
+        if (!Settings.Safe)
+        {
+            if (o.DesktopDockEnabled.HasValue || o.DesktopDockAtTop.HasValue)
+            {
+                DesktopDockEnabled.IsChecked = o.DesktopDockEnabled ?? _settings.DesktopDockEnabled;
+                DesktopDockAtTop.IsChecked = o.DesktopDockAtTop ?? _settings.DesktopDockAtTop;
+                UpdateDesktopDockPreferences(save: false);
+            }
+            if (o.PauseDesktopWidgets is bool paused && paused != _settings.WidgetsPaused)
+            {
+                _settings.WidgetsPaused = paused;
+                UpdateWidgetPause();
+            }
+        }
         _settings.Save();
         AtelierRefresh(all: true);
         UpdatePillRight();

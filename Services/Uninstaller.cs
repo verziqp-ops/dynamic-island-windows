@@ -28,6 +28,28 @@ public static class Uninstaller
         }
     }
 
+    internal static void OfferWallpaperRestore()
+    {
+        var settings = Settings.Current;
+        if (settings.DesktopWallpaper is null) return;
+        var answer = System.Windows.MessageBox.Show(L.T("Попробовать восстановить обои, которые Atoll заменил?"),
+            "Atoll", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question,
+            System.Windows.MessageBoxResult.No);
+        if (answer != System.Windows.MessageBoxResult.Yes) return;
+
+        try
+        {
+            if (WallpaperService.RestorePrimaryWallpaper(settings)) return;
+            System.Windows.MessageBox.Show(L.T("Текущие обои изменились. Atoll оставит их как есть."), "Atoll");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+            or System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            Log.Write("uninstall wallpaper: " + ex.Message);
+            System.Windows.MessageBox.Show(L.T("Не удалось изменить обои. Проверьте настройки рабочего стола Windows."), "Atoll");
+        }
+    }
+
     /// <summary>Undo everything the app registered outside its folder (safe to run more than once).</summary>
     public static void RemoveRegistrations()
     {

@@ -540,7 +540,7 @@ public partial class MainWindow
     /// <summary>The right side of the idle pill: weather, battery or nothing (music's bars take the place while it plays).</summary>
     private void UpdatePillRight()
     {
-        bool playing = _lastMedia?.IsPlaying == true;
+        bool playing = MusicOn;
         int battery = _settings.PillRight == "battery" ? (_demoMedia != null ? 87 : BatteryPercent()) : -1;
         CompactWeather.Visibility = !playing && _settings.PillRight == "weather" ? Visibility.Visible : Visibility.Collapsed;
         if (battery < 0) { if (_pillBattery != null) _pillBattery.Visibility = Visibility.Collapsed; return; }

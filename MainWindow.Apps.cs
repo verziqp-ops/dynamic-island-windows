@@ -49,6 +49,7 @@ public partial class MainWindow
             AppsRow.Children.Add(hint);
         }
         UpdateRunningApps();
+        RefreshDesktopDock();
         RefitIsland();
     }
 

@@ -66,6 +66,7 @@ public partial class MainWindow
             return;
         }
 
+        Services.Uninstaller.OfferWallpaperRestore();
         bool data = MessageBox.Show(this, L.T("Удалить также настройки, заметки и вход в чаты?"), "Atoll",
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
         Services.Uninstaller.RemoveRegistrations();
@@ -93,6 +94,8 @@ public partial class MainWindow
         ApplyTabLayout();
         BuildCharacterGallery();
         BuildSettingsNav();
+        InitDesktopCustomization();
+        InitCommandPlugins();
         InitSettingsSearch();
         BuildAuraChips();
         RefreshSettingsPage();

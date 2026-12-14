@@ -40,6 +40,7 @@ public partial class MainWindow
 
     private void UpdateWidgetPause()
     {
+        if (_videoWallpaper != null) RefreshVideoWallpaper(Native.GetForegroundWindow());
         if (_widgets.Count == 0) return;
         bool fullscreen = !Settings.ReadOnly && _hwnd != IntPtr.Zero && Native.IsFullscreenAppActive(_hwnd);
         bool all = WidgetPause.All(fullscreen, _displayOff, _sessionLocked, _settings.WidgetsPaused) && !_widgetsEditing;

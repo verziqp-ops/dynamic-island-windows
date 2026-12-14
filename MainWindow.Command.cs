@@ -161,6 +161,13 @@ public partial class MainWindow
         (["тема", "theme", "светлая", "тёмная", "темная"], L.T("Сменить тему"), "", ToggleTheme),
         (["выровнять", "центр", "align", "center"], L.T("Выровнять по центру"), "", AlignIsland),
         (["обновить", "обновления", "update", "updates"], L.T("Проверить обновления"), "", () => _ = CheckForUpdatesAsync(manual: true)),
+        (["tile", "grid", "мозаика", "сітка"], L.T("Разложить окна сеткой"), "", () => _ = RunDesktopLayoutAsync(undo: false, columns: false, notify: true)),
+        (["tile", "columns", "колонки"], L.T("Разложить окна колонками"), "", () => _ = RunDesktopLayoutAsync(undo: false, columns: true, notify: true)),
+        (["tile undo", "вернуть окна", "повернути вікна"], L.T("Вернуть окна"), "", () => _ = RunDesktopLayoutAsync(undo: true, columns: false, notify: true)),
+        (["desktop", "dock", "панель", "робочий стіл"], "Настройки рабочего стола", "", OpenDesktopCustomization),
+        (["plugins", "плагины", "плагіни"], "Плагины команд", "", () => { OpenTab(TabSettings); ShowSettingsPageOf(CommandPluginList); }),
+        (["android", "телефон", "phone"], "Android Connect", "", () => AndroidWireless_Click(this, new RoutedEventArgs())),
+        (["files", "файлы", "файли", "конвертация"], "Инструменты для файлов", "", () => DesktopRename_Click(this, new RoutedEventArgs())),
         (["виджеты", "widgets"], L.T("Виджеты на рабочем столе"), "\uE8A9", () => EditWidgets(true, gallery: true)),
         (["спрятать", "скрыть", "hide"], L.T("Спрятать остров"), "", () => HideIsland(animate: true)),
         (["настройки", "settings"], L.T("Настройки"), "", () => OpenTab(TabSettings)),
@@ -248,6 +255,11 @@ public partial class MainWindow
                 c.Title.Contains(q, StringComparison.OrdinalIgnoreCase))
                 list.Add(new CommandItem(c.Title, L.T("действие"), c.Glyph, c.Run));
 
+        foreach (var action in EnabledPluginActions())
+            if (action.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                action.Keywords.Any(word => word.Contains(q, StringComparison.OrdinalIgnoreCase)))
+                list.Add(new CommandItem(action.Title, "Плагин · сайт", "", () => SafeShell.OpenUrl(action.Url)));
+
         // installed apps
         foreach (var app in _apps.Search(q, 5))
             list.Add(new CommandItem(app.Name, L.T("приложение"), "", () => AppIndex.Launch(app.Path), app.Path));
@@ -264,8 +276,11 @@ public partial class MainWindow
         return list.Take(8).ToList();
     }
 
+    /// <summary>A timer for so long, from any place; a pomodoro or the stopwatch going is replaced only on a second press.</summary>
     private void StartQuickTimer(TimeSpan span)
     {
+        if (!MayReplaceTimer(TimerKind.Timer)) return;
+        PomodoroFocusOff();
         _timer.SetKind(TimerKind.Timer);
         _timer.SetDuration(span);
         _timer.Start();
