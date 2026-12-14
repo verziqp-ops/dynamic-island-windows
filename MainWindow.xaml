@@ -1602,6 +1602,19 @@
                         <Button Style="{StaticResource GhostPill}" Content="Android Connect" Click="AndroidWireless_Click" Margin="0,0,0,6"/>
                       </WrapPanel>
                     </Border>
+                    <Border Style="{StaticResource Tile}" Margin="0,10,0,0">
+                      <StackPanel>
+                        <TextBlock Style="{StaticResource Caption}" Text="ПЛАГИНЫ КОМАНД"/>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,8"
+                                   Text="Расширения добавляют ссылки HTTPS в поиск действий острова (Alt+Space). Сторонний код не запускается."/>
+                        <WrapPanel>
+                          <Button x:Name="CommandPluginImport" Style="{StaticResource GhostPill}" Content="Добавить JSON…" Click="CommandPluginImport_Click" Margin="0,0,6,6"/>
+                          <Button x:Name="CommandPluginRefresh" Style="{StaticResource GhostPill}" Content="Обновить список" Click="CommandPluginRefresh_Click" Margin="0,0,0,6"/>
+                        </WrapPanel>
+                        <StackPanel x:Name="CommandPluginList"/>
+                        <TextBlock x:Name="CommandPluginStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                      </StackPanel>
+                    </Border>
                   </StackPanel>
                 </Grid>
               </ScrollViewer>

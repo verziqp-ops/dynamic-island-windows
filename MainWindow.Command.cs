@@ -164,6 +164,10 @@ public partial class MainWindow
         (["tile", "grid", "мозаика", "сітка"], L.T("Разложить окна сеткой"), "", () => _ = RunDesktopLayoutAsync(undo: false, columns: false, notify: true)),
         (["tile", "columns", "колонки"], L.T("Разложить окна колонками"), "", () => _ = RunDesktopLayoutAsync(undo: false, columns: true, notify: true)),
         (["tile undo", "вернуть окна", "повернути вікна"], L.T("Вернуть окна"), "", () => _ = RunDesktopLayoutAsync(undo: true, columns: false, notify: true)),
+        (["desktop", "dock", "панель", "робочий стіл"], "Настройки рабочего стола", "", OpenDesktopCustomization),
+        (["plugins", "плагины", "плагіни"], "Плагины команд", "", () => { OpenTab(TabSettings); ShowSettingsPageOf(CommandPluginList); }),
+        (["android", "телефон", "phone"], "Android Connect", "", () => AndroidWireless_Click(this, new RoutedEventArgs())),
+        (["files", "файлы", "файли", "конвертация"], "Инструменты для файлов", "", () => DesktopRename_Click(this, new RoutedEventArgs())),
         (["виджеты", "widgets"], L.T("Виджеты на рабочем столе"), "\uE8A9", () => EditWidgets(true, gallery: true)),
         (["спрятать", "скрыть", "hide"], L.T("Спрятать остров"), "", () => HideIsland(animate: true)),
         (["настройки", "settings"], L.T("Настройки"), "", () => OpenTab(TabSettings)),
@@ -250,6 +254,11 @@ public partial class MainWindow
             if (c.Words.Any(w => w.StartsWith(lower) || (lower.Length >= 3 && w.Contains(lower))) ||
                 c.Title.Contains(q, StringComparison.OrdinalIgnoreCase))
                 list.Add(new CommandItem(c.Title, L.T("действие"), c.Glyph, c.Run));
+
+        foreach (var action in EnabledPluginActions())
+            if (action.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                action.Keywords.Any(word => word.Contains(q, StringComparison.OrdinalIgnoreCase)))
+                list.Add(new CommandItem(action.Title, "Плагин · сайт", "", () => SafeShell.OpenUrl(action.Url)));
 
         // installed apps
         foreach (var app in _apps.Search(q, 5))

@@ -348,6 +348,8 @@ public sealed class Settings
     public bool DesktopWallpaperAccent { get; set; }
     public string VideoWallpaperPath { get; set; } = "";
     public string AndroidToolsFolder { get; set; } = "";
+    /// <summary>Explicitly enabled declarative command extensions. Unknown ids have no effect.</summary>
+    public List<string> EnabledCommandPlugins { get; set; } = [];
     public bool VideoWallpaperSound { get; set; }
     public bool VideoWallpaperCrop { get; set; } = true;
     public bool VideoWallpaperPauseOnBattery { get; set; } = true;

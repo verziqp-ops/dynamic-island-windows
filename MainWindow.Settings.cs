@@ -95,6 +95,7 @@ public partial class MainWindow
         BuildCharacterGallery();
         BuildSettingsNav();
         InitDesktopCustomization();
+        InitCommandPlugins();
         InitSettingsSearch();
         BuildAuraChips();
         RefreshSettingsPage();
