@@ -1549,6 +1549,8 @@
                     <StackPanel x:Name="CheckHost"/>
                   </StackPanel>
                   <StackPanel Tag="Рабочий стол|&#xE7F4;" Visibility="Collapsed">
+                    <Button Style="{StaticResource AccentPill}" Content="Відкрити центр персоналізації" Click="CustomizationCenter_Click" Margin="0,0,0,12"/>
+                    <StackPanel x:Name="DesktopControls">
                     <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
                       <StackPanel>
                         <TextBlock Style="{StaticResource Caption}" Text="Панель приложений"/>
@@ -1587,7 +1589,8 @@
                         <TextBlock x:Name="DesktopWallpaperStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                         <TextBlock Style="{StaticResource Caption}" Text="Видеообои" Margin="0,12,0,0"/>
                         <WrapPanel Margin="0,6,0,0">
-                          <Button x:Name="VideoWallpaperOpen" Style="{StaticResource GhostPill}" Content="Выбрать MP4…" Click="VideoWallpaperOpen_Click" Margin="0,0,6,6"/>
+                          <Button x:Name="VideoWallpaperOpen" Style="{StaticResource GhostPill}" Content="Додати відео MP4…" Click="VideoWallpaperOpen_Click" Margin="0,0,6,6"/>
+                          <Button Style="{StaticResource GhostPill}" Content="Наступне відео" Click="VideoWallpaperNext_Click" Margin="0,0,6,6"/>
                           <Button x:Name="VideoWallpaperStop" Style="{StaticResource GhostPill}" Content="Остановить видео" Click="VideoWallpaperStop_Click" IsEnabled="False" Margin="0,0,0,6"/>
                         </WrapPanel>
                         <CheckBox x:Name="VideoWallpaperCrop" Content="Заполнить экран без полей" Foreground="{DynamicResource Fg}" Click="VideoWallpaperOptions_Click" Margin="0,4,0,4"/>
@@ -1615,6 +1618,7 @@
                         <TextBlock x:Name="CommandPluginStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                       </StackPanel>
                     </Border>
+                    </StackPanel>
                   </StackPanel>
                 </Grid>
               </ScrollViewer>

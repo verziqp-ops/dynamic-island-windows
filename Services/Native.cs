@@ -155,7 +155,7 @@ internal static class Native
     }
 
     /// <summary>Re-assert "always on top" (some apps / the taskbar push topmost windows down).</summary>
-    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] internal static extern IntPtr GetWindow(IntPtr h, uint cmd);
     [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
 
     /// <summary>Is h somewhere above "other" in the window order?</summary>
@@ -230,7 +230,7 @@ internal static class Native
         }
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string? cls, string? title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string? cls, string? title);
 
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr h, uint flags);
     public static IntPtr RootWindow(IntPtr h) => GetAncestor(h, 2);     // GA_ROOT: the top-level window a child belongs to

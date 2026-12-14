@@ -34,8 +34,22 @@ public partial class MainWindow
         {
             Filter = L.T("Видео MP4") + "|*.mp4",
             CheckFileExists = true,
+            Multiselect = true,
         };
-        if (picker.ShowDialog() == true) await StartVideoWallpaperAsync(picker.FileName);
+        if (picker.ShowDialog() == true)
+        {
+            _settings.VideoWallpaperLibrary = picker.FileNames.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            _settings.SaveSoon();
+            await StartVideoWallpaperAsync(picker.FileName);
+        }
+    }
+
+    private async void VideoWallpaperNext_Click(object sender, RoutedEventArgs e)
+    {
+        var library = (_settings.VideoWallpaperLibrary ?? []).Where(File.Exists).ToList();
+        if (library.Count == 0) { VideoWallpaperStatus.Text = "Спочатку виберіть одне або декілька відео MP4."; return; }
+        var index = library.FindIndex(p => p.Equals(_settings.VideoWallpaperPath, StringComparison.OrdinalIgnoreCase));
+        await StartVideoWallpaperAsync(library[(index + 1) % library.Count]);
     }
 
     private void VideoWallpaperStop_Click(object sender, RoutedEventArgs e)

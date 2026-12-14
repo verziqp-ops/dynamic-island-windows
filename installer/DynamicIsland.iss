@@ -129,8 +129,9 @@ end;
 function CleanupParameters(Param: String): String;
 begin
   Result := '--uninstall';
-  if not UninstallSilent then
-    Result := Result + ' --offer-wallpaper-restore';
+  if IsUninstaller then
+    if not UninstallSilent then
+      Result := Result + ' --offer-wallpaper-restore';
 end;
 
 { Close a running island gently (it saves cookies and settings), then make sure it is gone. }

@@ -7,6 +7,7 @@ namespace DynamicIsland;
 
 public partial class MainWindow
 {
+    private AndroidWirelessWindow? _androidWindow;
     private DesktopDock? _desktopDock;
     private IReadOnlyList<DesktopWindowLayout.Move> _lastDesktopLayout = [];
     private bool _desktopLayoutBusy;
@@ -109,8 +110,7 @@ public partial class MainWindow
 
     private void OpenDesktopCustomization()
     {
-        OpenTab(TabSettings);
-        ShowSettingsPageOf(DesktopDockEnabled);
+        OpenCustomizationWindow();
     }
 
     private async void DesktopTile_Click(object sender, RoutedEventArgs e) =>
@@ -151,7 +151,11 @@ public partial class MainWindow
     private void AndroidWireless_Click(object sender, RoutedEventArgs e)
     {
         if (Settings.Safe || App.TestRun) return;
-        new AndroidWirelessWindow(_settings) { Owner = this }.ShowDialog();
+        SetMode(Mode.Compact);
+        if (_androidWindow is { } existing) { existing.Activate(); return; }
+        _androidWindow = new AndroidWirelessWindow(_settings);
+        _androidWindow.Closed += (_, _) => _androidWindow = null;
+        _androidWindow.Show();
     }
 
     private void DesktopRename_Click(object sender, RoutedEventArgs e)

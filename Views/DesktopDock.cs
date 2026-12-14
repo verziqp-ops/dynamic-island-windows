@@ -10,6 +10,8 @@ namespace DynamicIsland.Views;
 internal sealed class DesktopDock : Window
 {
     private readonly StackPanel _items = new() { Orientation = Orientation.Horizontal };
+    private readonly StackPanel _running = new() { Orientation = Orientation.Horizontal };
+    private readonly System.Windows.Threading.DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly ScrollViewer _scroll;
     private readonly Border _surface;
     private int _iconSize = 24;
@@ -29,7 +31,7 @@ internal sealed class DesktopDock : Window
 
         _scroll = new ScrollViewer
         {
-            Content = _items,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { _items, _running } },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
@@ -44,7 +46,9 @@ internal sealed class DesktopDock : Window
         _scroll.Margin = new Thickness(6);
         Content = new Grid { Children = { _surface, _scroll } };
 
-        Loaded += (_, _) => Place();
+        _refresh.Tick += (_, _) => { if (IsVisible) RefreshRunning(); };
+        Loaded += (_, _) => { Place(); RefreshRunning(); _refresh.Start(); };
+        Closed += (_, _) => _refresh.Stop();
         SizeChanged += (_, _) => Place();
         DpiChanged += (_, _) => Place();
         SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
@@ -100,6 +104,35 @@ internal sealed class DesktopDock : Window
             button.MinHeight = _iconSize + 14;
             if (button.Content is Image icon) icon.Width = icon.Height = _iconSize;
         }
+    }
+
+    private void RefreshRunning()
+    {
+        var windows = new List<(IntPtr Handle, string Title)>();
+        for (var h = Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, null, null); h != IntPtr.Zero;
+             h = Native.FindWindowEx(IntPtr.Zero, h, null, null))
+        {
+            if (!Native.IsWindowVisible(h) || Native.GetWindow(h, 4) != IntPtr.Zero || Native.Cloaked(h) ||
+                (Native.GetWindowLong(h, -20) & 0x80) != 0) continue;
+            Native.GetWindowThreadProcessId(h, out var pid);
+            if (pid == (uint)Environment.ProcessId) continue;
+            var title = new System.Text.StringBuilder(512);
+            if (Native.GetWindowText(h, title, title.Capacity) > 0) windows.Add((h, title.ToString()));
+        }
+        string fingerprint = string.Join("|", windows.Select(w => $"{w.Handle}:{w.Title}"));
+        if (Equals(_running.Tag, fingerprint)) return;
+        _running.Tag = fingerprint;
+        _running.Children.Clear();
+        foreach (var (handle, title) in windows.Take(30))
+        {
+            var button = new Button { Content = "● " + title, ToolTip = title, MaxWidth = 180,
+                Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(2) };
+            button.SetResourceReference(StyleProperty, "GhostPill");
+            AutomationProperties.SetName(button, title);
+            button.Click += (_, _) => { if (Native.IsWindow(handle)) { Native.ShowWindow(handle, 9); Native.SetForegroundWindow(handle); } };
+            _running.Children.Add(button);
+        }
+        Place();
     }
 
     private void Place()

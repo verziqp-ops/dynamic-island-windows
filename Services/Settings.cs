@@ -346,6 +346,7 @@ public sealed class Settings
     public int DesktopDockOpacity { get; set; } = 100;
     public int DesktopWindowGap { get; set; } = 12;
     public bool DesktopWallpaperAccent { get; set; }
+    public List<string> VideoWallpaperLibrary { get; set; } = [];
     public string VideoWallpaperPath { get; set; } = "";
     public string AndroidToolsFolder { get; set; } = "";
     /// <summary>Explicitly enabled declarative command extensions. Unknown ids have no effect.</summary>
