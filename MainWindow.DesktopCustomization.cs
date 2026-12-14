@@ -148,6 +148,12 @@ public partial class MainWindow
         }
     }
 
+    private void AndroidWireless_Click(object sender, RoutedEventArgs e)
+    {
+        if (Settings.Safe || App.TestRun) return;
+        new AndroidWirelessWindow(_settings) { Owner = this }.ShowDialog();
+    }
+
     private void DesktopRename_Click(object sender, RoutedEventArgs e)
     {
         var picker = new Microsoft.Win32.OpenFileDialog { Multiselect = true, CheckFileExists = true };

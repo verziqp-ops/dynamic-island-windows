@@ -347,6 +347,7 @@ public sealed class Settings
     public int DesktopWindowGap { get; set; } = 12;
     public bool DesktopWallpaperAccent { get; set; }
     public string VideoWallpaperPath { get; set; } = "";
+    public string AndroidToolsFolder { get; set; } = "";
     public bool VideoWallpaperSound { get; set; }
     public bool VideoWallpaperCrop { get; set; } = true;
     public bool VideoWallpaperPauseOnBattery { get; set; } = true;
