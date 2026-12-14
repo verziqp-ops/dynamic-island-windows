@@ -16,6 +16,10 @@ public sealed class WidgetTodo
 /// <summary>An outfit: the island's whole look under a name, put on by hand or by a rule (a program in front, hours).</summary>
 public sealed class IslandOutfit
 {
+    // Null keeps the current desktop preferences when applying an older outfit.
+    public bool? DesktopDockEnabled { get; set; }
+    public bool? DesktopDockAtTop { get; set; }
+    public bool? PauseDesktopWidgets { get; set; }
     public string Name { get; set; } = "";
     public Dictionary<string, string> Atelier { get; set; } = [];
     public int Roundness { get; set; } = 100;
@@ -336,6 +340,9 @@ public sealed class Settings
     public bool AutoUpdateCheck { get; set; } = true;
     /// <summary>Apps pinned to the row at the bottom of Home.</summary>
     public List<string> DockApps { get; set; } = [];
+    public bool DesktopDockEnabled { get; set; }
+    public bool DesktopDockAtTop { get; set; }
+    public DesktopWallpaperChange? DesktopWallpaper { get; set; }
     public bool HomeApps { get; set; } = true;
     /// <summary>The order the user put tiles in, by Ctrl + drag (the panel's name → its tiles' names).</summary>
     public Dictionary<string, List<string>> TileOrder { get; set; } = [];

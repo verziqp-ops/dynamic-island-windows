@@ -1548,6 +1548,30 @@
                   <StackPanel Tag="Проверка|&#xE9D9;" Visibility="Collapsed">
                     <StackPanel x:Name="CheckHost"/>
                   </StackPanel>
+                  <StackPanel Tag="Рабочий стол|&#xE7F4;" Visibility="Collapsed">
+                    <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
+                      <StackPanel>
+                        <TextBlock Style="{StaticResource Caption}" Text="Панель приложений"/>
+                        <CheckBox x:Name="DesktopDockEnabled" Content="Показывать панель приложений" Margin="0,10,0,4" Foreground="{DynamicResource Fg}"/>
+                        <CheckBox x:Name="DesktopDockAtTop" Content="Разместить у верхнего края" Margin="0,4,0,6" Foreground="{DynamicResource Fg}"/>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="Панель использует приложения со страницы «Главная» и скрывается в полноэкранном режиме."/>
+                        <Button Style="{StaticResource GhostPill}" Content="Настроить образы…" Click="DesktopProfiles_Click" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                      </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Tile}">
+                      <StackPanel>
+                        <TextBlock Style="{StaticResource Caption}" Text="Обои основного монитора"/>
+                        <WrapPanel Margin="0,8,0,0">
+                          <Button Style="{StaticResource GhostPill}" Content="Выбрать изображение…" Click="DesktopPickWallpaper_Click" Margin="0,0,6,6"/>
+                          <Button Style="{StaticResource GhostPill}" Content="Восстановить обои" Click="DesktopRestoreWallpaper_Click" Margin="0,0,0,6"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="DesktopWallpaperStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                      </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Tile}" Margin="0,10,0,0">
+                      <Button Style="{StaticResource GhostPill}" Content="Массовое переименование…" Click="DesktopRename_Click" HorizontalAlignment="Left"/>
+                    </Border>
+                  </StackPanel>
                 </Grid>
               </ScrollViewer>
             </Grid>

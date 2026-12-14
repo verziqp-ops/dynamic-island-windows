@@ -3505,6 +3505,7 @@ public partial class MainWindow : Window
         _shutDown = true;
         for (int id = 1; id <= 8; id++) Native.UnregisterHotKey(_hwnd, id);
         CloseDebugPanel();
+        RefreshDesktopDock();
         Native.RemoveClipboardFormatListener(_hwnd);
         _sideToast?.Close();
         ShutdownChat();
@@ -4457,6 +4458,7 @@ public partial class MainWindow : Window
         // or "FPS and load in games" (the two exclude each other, so asking only when the first one is on
         // meant the game pill never appeared for anyone who chose FPS)
         _fullscreenFront = _hwnd != IntPtr.Zero && (_testFullscreen ?? Native.IsFullscreenAppActive(_hwnd));   // also: the island steps aside for the cursor
+        SyncDesktopDockVisibility();
         bool fullscreenApp = (_settings.HideInFullscreen || _settings.GameStats) && _fullscreenFront;
         // game mode: keep a tiny stats pill instead of hiding completely
         bool game = _demoGame || (fullscreenApp && _settings.GameStats && IsGameWindow(fg));
@@ -4774,6 +4776,7 @@ public partial class MainWindow : Window
         pauseItem.Click += (_, _) => ToggleWidgetsPaused();
         _tray.ContextMenuStrip.Opening += (_, _) => pauseItem.Checked = _settings.WidgetsPaused;
         _tray.ContextMenuStrip.Items.Add(pauseItem);
+        _tray.ContextMenuStrip.Items.Add(L.T("Рабочий стол"), null, (_, _) => OpenDesktopCustomization());
         _tray.ContextMenuStrip.Items.Add(L.T("Настройки"), null, (_, _) => OpenTab(TabSettings));
         _tray.ContextMenuStrip.Items.Add(new Forms.ToolStripSeparator());
         _tray.ContextMenuStrip.Items.Add(L.T("Выход"), null, (_, _) => Close());

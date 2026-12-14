@@ -10,6 +10,8 @@ using System.Windows.Threading;
 
 namespace DynamicIsland.Services;
 
+public sealed record DesktopWallpaperChange(string MonitorId, string Original, string Applied);
+
 public enum WallpaperFit { Center = 0, Tile = 1, Stretch = 2, Fit = 3, Fill = 4, Span = 5 }
 
 /// <summary>Where Windows draws a wallpaper picture on a monitor (pure maths, unit-tested).</summary>
@@ -350,6 +352,79 @@ public sealed class WallpaperService
         return new Rect(b.X, b.Y, b.Width, b.Height);
     }
 
+    internal static void SetPrimaryWallpaper(string path, Settings settings)
+    {
+        var desktop = (IDesktopWallpaper)new DesktopWallpaperClass();
+        try
+        {
+            EnsureStaticWallpaper(desktop);
+            var id = PrimaryMonitorId(desktop);
+            var current = desktop.GetWallpaper(id);
+            if (!File.Exists(current) || !File.Exists(path))
+                throw new IOException("A wallpaper file is unavailable.");
+            if (string.Equals(current, path, StringComparison.OrdinalIgnoreCase)) return;
+
+            var previous = settings.DesktopWallpaper;
+            var original = previous is not null && previous.MonitorId == id
+                && string.Equals(current, previous.Applied, StringComparison.OrdinalIgnoreCase)
+                ? previous.Original : current;
+            if (!File.Exists(original)) throw new IOException("The original wallpaper is unavailable.");
+
+            settings.DesktopWallpaper = new(id, original, path);
+            try
+            {
+                if (!settings.Save()) throw new IOException("Could not persist wallpaper restoration data.");
+                desktop.SetWallpaper(id, path);
+            }
+            catch
+            {
+                settings.DesktopWallpaper = previous;
+                settings.Save();
+                throw;
+            }
+        }
+        finally { Marshal.ReleaseComObject(desktop); }
+    }
+
+    internal static bool RestorePrimaryWallpaper(Settings settings)
+    {
+        if (settings.DesktopWallpaper is not { } change) return false;
+        var desktop = (IDesktopWallpaper)new DesktopWallpaperClass();
+        try
+        {
+            EnsureStaticWallpaper(desktop);
+            if (PrimaryMonitorId(desktop) != change.MonitorId ||
+                !string.Equals(desktop.GetWallpaper(change.MonitorId), change.Applied, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (!File.Exists(change.Original)) throw new IOException("The original wallpaper is unavailable.");
+            desktop.SetWallpaper(change.MonitorId, change.Original);
+            settings.DesktopWallpaper = null;
+            settings.Save();
+            return true;
+        }
+        finally { Marshal.ReleaseComObject(desktop); }
+    }
+
+    private static string PrimaryMonitorId(IDesktopWallpaper desktop)
+    {
+        uint count = desktop.GetMonitorDevicePathCount();
+        for (uint i = 0; i < count; i++)
+        {
+            var id = desktop.GetMonitorDevicePathAt(i);
+            var rect = desktop.GetMonitorRECT(id);
+            if (rect.Left == 0 && rect.Top == 0 && rect.Right > 0 && rect.Bottom > 0) return id;
+        }
+        throw new InvalidOperationException("Windows did not report a primary wallpaper monitor.");
+    }
+
+    private static void EnsureStaticWallpaper(IDesktopWallpaper desktop)
+    {
+        const uint Enabled = 1, Slideshow = 2, RemoteSession = 4;
+        var status = desktop.GetStatus();
+        if ((status & (Enabled | Slideshow | RemoteSession)) != Enabled || DetectLiveWallpaper())
+            throw new InvalidOperationException("Only an active static wallpaper can be replaced.");
+    }
+
     private IEnumerable<Monitor> FromWindows()
     {
         var dw = (IDesktopWallpaper)new DesktopWallpaperClass();
@@ -552,6 +627,12 @@ public sealed class WallpaperService
         uint GetBackgroundColor();
         void SetPosition(int position);
         int GetPosition();
+        void SetSlideshow(IntPtr items);
+        IntPtr GetSlideshow();
+        void SetSlideshowOptions(uint options, uint tick);
+        void GetSlideshowOptions(out uint options, out uint tick);
+        void AdvanceSlideshow([MarshalAs(UnmanagedType.LPWStr)] string monitorID, int direction);
+        uint GetStatus();
     }
 
     [ComImport, Guid("C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD")]
