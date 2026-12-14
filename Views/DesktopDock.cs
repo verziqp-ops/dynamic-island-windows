@@ -11,6 +11,8 @@ internal sealed class DesktopDock : Window
 {
     private readonly StackPanel _items = new() { Orientation = Orientation.Horizontal };
     private readonly ScrollViewer _scroll;
+    private readonly Border _surface;
+    private int _iconSize = 24;
     private bool _atTop;
 
     public DesktopDock()
@@ -31,16 +33,16 @@ internal sealed class DesktopDock : Window
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
-        var surface = new Border
+        _surface = new Border
         {
-            Padding = new Thickness(6),
             CornerRadius = new CornerRadius(14),
             BorderThickness = new Thickness(1),
-            Child = _scroll,
+            IsHitTestVisible = false,
         };
-        surface.SetResourceReference(Border.BackgroundProperty, "IslandBg");
-        surface.SetResourceReference(Border.BorderBrushProperty, "GlassRim");
-        Content = surface;
+        _surface.SetResourceReference(Border.BackgroundProperty, "IslandBg");
+        _surface.SetResourceReference(Border.BorderBrushProperty, "GlassRim");
+        _scroll.Margin = new Thickness(6);
+        Content = new Grid { Children = { _surface, _scroll } };
 
         Loaded += (_, _) => Place();
         SizeChanged += (_, _) => Place();
@@ -62,9 +64,9 @@ internal sealed class DesktopDock : Window
         _items.Children.Clear();
         foreach (var (path, name) in apps)
         {
-            var icon = ShellIcons.Get(path, 48);
+            var icon = ShellIcons.Get(path, 64);
             var button = AddButton(name, icon is null ? new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis }
-                : new Image { Source = icon, Width = 24, Height = 24 }, () => AppIndex.Launch(path));
+                : new Image { Source = icon, Width = _iconSize, Height = _iconSize }, () => AppIndex.Launch(path));
             button.MaxWidth = 132;
         }
         AddButton(L.T("Настройки панели приложений"), "⚙", openSettings);
@@ -77,8 +79,8 @@ internal sealed class DesktopDock : Window
         {
             Content = content,
             ToolTip = name,
-            MinWidth = 42,
-            MinHeight = 38,
+            MinWidth = _iconSize + 18,
+            MinHeight = _iconSize + 14,
             Margin = new Thickness(2, 0, 2, 0),
         };
         button.SetResourceReference(StyleProperty, "GhostPill");
@@ -86,6 +88,18 @@ internal sealed class DesktopDock : Window
         button.Click += (_, _) => click();
         _items.Children.Add(button);
         return button;
+    }
+
+    public void ApplyAppearance(int size, int opacity)
+    {
+        _iconSize = Math.Clamp(size, 18, 40);
+        _surface.Opacity = SystemParameters.HighContrast ? 1 : Math.Clamp(opacity, 45, 100) / 100.0;
+        foreach (var button in _items.Children.OfType<Button>())
+        {
+            button.MinWidth = _iconSize + 18;
+            button.MinHeight = _iconSize + 14;
+            if (button.Content is Image icon) icon.Width = icon.Height = _iconSize;
+        }
     }
 
     private void Place()

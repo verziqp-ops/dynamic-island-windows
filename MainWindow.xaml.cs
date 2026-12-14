@@ -4717,7 +4717,7 @@ public partial class MainWindow : Window
 
     private void ApplyTheme()
     {
-        Theme.Apply(_settings.DarkTheme, _settings.IslandColor, _settings.GlassOpacity, _settings.AccentColor);
+        Theme.Apply(_settings.DarkTheme, _settings.IslandColor, _settings.GlassOpacity, DesktopAccentHex);
         ApplyLiquidBrushes();
     }
 

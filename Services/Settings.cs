@@ -342,6 +342,10 @@ public sealed class Settings
     public List<string> DockApps { get; set; } = [];
     public bool DesktopDockEnabled { get; set; }
     public bool DesktopDockAtTop { get; set; }
+    public int DesktopDockIconSize { get; set; } = 24;
+    public int DesktopDockOpacity { get; set; } = 100;
+    public int DesktopWindowGap { get; set; } = 12;
+    public bool DesktopWallpaperAccent { get; set; }
     public DesktopWallpaperChange? DesktopWallpaper { get; set; }
     public bool HomeApps { get; set; } = true;
     /// <summary>The order the user put tiles in, by Ctrl + drag (the panel's name → its tiles' names).</summary>
