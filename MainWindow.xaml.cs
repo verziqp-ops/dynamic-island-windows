@@ -3506,6 +3506,7 @@ public partial class MainWindow : Window
         for (int id = 1; id <= 8; id++) Native.UnregisterHotKey(_hwnd, id);
         CloseDebugPanel();
         RefreshDesktopDock();
+        StopVideoWallpaper(forget: false);
         Native.RemoveClipboardFormatListener(_hwnd);
         _sideToast?.Close();
         ShutdownChat();
@@ -4459,6 +4460,7 @@ public partial class MainWindow : Window
         // meant the game pill never appeared for anyone who chose FPS)
         _fullscreenFront = _hwnd != IntPtr.Zero && (_testFullscreen ?? Native.IsFullscreenAppActive(_hwnd));   // also: the island steps aside for the cursor
         SyncDesktopDockVisibility();
+        RefreshVideoWallpaper(fg);
         bool fullscreenApp = (_settings.HideInFullscreen || _settings.GameStats) && _fullscreenFront;
         // game mode: keep a tiny stats pill instead of hiding completely
         bool game = _demoGame || (fullscreenApp && _settings.GameStats && IsGameWindow(fg));

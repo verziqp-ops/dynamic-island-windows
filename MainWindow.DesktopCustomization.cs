@@ -71,6 +71,7 @@ public partial class MainWindow
             _settings.SaveSoon();
         };
         DesktopTileGrid.IsEnabled = DesktopTileColumns.IsEnabled = !Settings.Safe && !App.TestRun;
+        InitVideoWallpaper();
         RefreshDesktopDock();
     }
 
@@ -178,7 +179,10 @@ public partial class MainWindow
         try
         {
             if (path != null)
+            {
                 WallpaperService.SetPrimaryWallpaper(path, _settings);
+                StopVideoWallpaper(forget: true);
+            }
             else if (!WallpaperService.RestorePrimaryWallpaper(_settings))
                 return L.T("Нет обоев Atoll, которые можно восстановить.");
             return L.T("Обои рабочего стола обновлены.");

@@ -190,6 +190,33 @@ internal static class Native
             if (IsWindowVisible(w) && FindWindowEx(w, IntPtr.Zero, "SHELLDLL_DefView", null) == IntPtr.Zero && GetWindowRect(w, out var r) && r.Right - r.Left > 100) return w;
         return IntPtr.Zero;
     }
+    /// <summary>Find a wallpaper host only when its order relative to Explorer's icon view can be verified.</summary>
+    public static IntPtr FindVideoWallpaperLayer()
+    {
+        var desktop = DesktopWindow();
+        var icons = FindWindowEx(desktop, IntPtr.Zero, "SHELLDLL_DefView", null);
+        var progman = FindWindow("Progman", null);
+        if (desktop == IntPtr.Zero || icons == IntPtr.Zero || progman == IntPtr.Zero) return IntPtr.Zero;
+
+        GetWindowThreadProcessId(progman, out uint shellPid);
+        GetWindowThreadProcessId(desktop, out uint desktopPid);
+        if (shellPid == 0 || shellPid != desktopPid) return IntPtr.Zero;
+        // New Explorer versions place the icon view and wallpaper inside the same root, as siblings.
+        var child = FindWindowEx(desktop, icons, "WorkerW", null);
+        if (IsWallpaperLayer(child)) return child;
+        // Older Explorer versions put the wallpaper in a top-level sibling below the icon host.
+        var sibling = NextWindow(desktop);
+        return IsWallpaperLayer(sibling) ? sibling : IntPtr.Zero;
+
+        bool IsWallpaperLayer(IntPtr candidate)
+        {
+            if (candidate == IntPtr.Zero || !IsWindowVisible(candidate) || ClassName(candidate) != "WorkerW"
+                || FindWindowEx(candidate, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero) return false;
+            GetWindowThreadProcessId(candidate, out uint pid);
+            return pid == shellPid;
+        }
+    }
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string? cls, string? title);
 
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr h, uint flags);

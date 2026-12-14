@@ -346,6 +346,10 @@ public sealed class Settings
     public int DesktopDockOpacity { get; set; } = 100;
     public int DesktopWindowGap { get; set; } = 12;
     public bool DesktopWallpaperAccent { get; set; }
+    public string VideoWallpaperPath { get; set; } = "";
+    public bool VideoWallpaperSound { get; set; }
+    public bool VideoWallpaperCrop { get; set; } = true;
+    public bool VideoWallpaperPauseOnBattery { get; set; } = true;
     public DesktopWallpaperChange? DesktopWallpaper { get; set; }
     public bool HomeApps { get; set; } = true;
     /// <summary>The order the user put tiles in, by Ctrl + drag (the panel's name → its tiles' names).</summary>
