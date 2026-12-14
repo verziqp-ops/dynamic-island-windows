@@ -14,7 +14,11 @@ public partial class App : Application
 
         if (e.Args.Contains("--uninstall"))
         {
-            // the setup's uninstaller: remove Claude Code hooks and autostart, nothing else on screen
+            if (e.Args.Contains("--offer-wallpaper-restore"))
+            {
+                Loc.Init(Settings.Current.Language);
+                Uninstaller.OfferWallpaperRestore();
+            }
             Uninstaller.RemoveRegistrations();
             Shutdown();
             return;

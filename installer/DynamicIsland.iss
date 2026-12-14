@@ -102,7 +102,7 @@ Filename: "{app}\DynamicIsland.exe"; Flags: nowait; Check: ShouldRelaunch
 
 [UninstallRun]
 ; the app removes its Claude Code hooks and autostart entry itself
-Filename: "{app}\DynamicIsland.exe"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "Cleanup"
+Filename: "{app}\DynamicIsland.exe"; Parameters: "{code:CleanupParameters}"; Flags: runhidden waituntilterminated; RunOnceId: "Cleanup"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"
@@ -111,6 +111,13 @@ Type: filesandordirs; Name: "{app}"
 function ShouldRelaunch(): Boolean;
 begin
   Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
+function CleanupParameters(Param: String): String;
+begin
+  Result := '--uninstall';
+  if not UninstallSilent then
+    Result := Result + ' --offer-wallpaper-restore';
 end;
 
 { Close a running island gently (it saves cookies and settings), then make sure it is gone. }
