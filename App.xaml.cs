@@ -24,6 +24,12 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.FirstOrDefault() == "--file-tools")
+        {
+            OpenExplorerFileTools(e.Args.Skip(1).ToArray());
+            return;
+        }
+
         int fh = Array.IndexOf(e.Args, "--fps-helper");
         if (fh >= 0)
         {
@@ -62,6 +68,25 @@ public partial class App : Application
         Theme.Apply(settings.DarkTheme, settings.IslandColor, settings.GlassOpacity, settings.AccentColor);
 
         var window = new MainWindow(e.Args);
+        MainWindow = window;
+        window.Closed += (_, _) => Shutdown();
+        window.Show();
+    }
+
+    private void OpenExplorerFileTools(string[] files)
+    {
+        var paths = files.Where(path => System.IO.Path.IsPathFullyQualified(path) && System.IO.File.Exists(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (paths.Length == 0)
+        {
+            Shutdown();
+            return;
+        }
+
+        var preferences = Settings.Current;
+        Loc.Init(preferences.Language);
+        Theme.Apply(preferences.DarkTheme, preferences.IslandColor, 1, preferences.AccentColor);
+        var window = new Views.BatchRenameWindow(paths) { WindowStartupLocation = WindowStartupLocation.CenterScreen };
         MainWindow = window;
         window.Closed += (_, _) => Shutdown();
         window.Show();

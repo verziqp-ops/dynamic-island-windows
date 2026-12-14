@@ -67,6 +67,12 @@ uk.DeleteData=Видалити також налаштування, нотатк
 es.DeleteData=¿Eliminar también los ajustes, las notas y las sesiones de chat?
 de.DeleteData=Auch Einstellungen, Notizen und Chat-Anmeldungen löschen?
 pt.DeleteData=Excluir também configurações, notas e logins dos chats?
+en.FileTools=Add Atoll file tools to File Explorer
+ru.FileTools=Добавить инструменты для файлов Atoll в Проводник
+uk.FileTools=Додати інструменти Atoll для файлів у Провідник
+en.FileToolsMenu=Atoll - File tools
+ru.FileToolsMenu=Atoll - Инструменты для файлов
+uk.FileToolsMenu=Atoll - Інструменти для файлів
 en.Extras=Extras:
 ru.Extras=Дополнительно:
 uk.Extras=Додатково:
@@ -78,6 +84,8 @@ pt.Extras=Extras:
 Name: "autostart"; Description: "{cm:AutoStart}"; GroupDescription: "{cm:Extras}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:Extras}"; Flags: unchecked
 
+Name: "filetools"; Description: "{cm:FileTools}"; GroupDescription: "{cm:Extras}"
+
 [Files]
 Source: "..\publish\DynamicIsland\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -85,7 +93,12 @@ Source: "..\publish\DynamicIsland\*"; DestDir: "{app}"; Flags: ignoreversion rec
 Name: "{autoprograms}\Atoll"; Filename: "{app}\DynamicIsland.exe"
 Name: "{autodesktop}\Atoll"; Filename: "{app}\DynamicIsland.exe"; Tasks: desktopicon
 
+Name: "{usersendto}\{cm:FileToolsMenu}"; Filename: "{app}\DynamicIsland.exe"; Parameters: "--file-tools"; Tasks: filetools
+
 [Registry]
+Root: HKCU; Subkey: "Software\Classes\*\shell\Atoll.FileTools"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{cm:FileToolsMenu}"; Tasks: filetools; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\*\shell\Atoll.FileTools"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Single"; Tasks: filetools
+Root: HKCU; Subkey: "Software\Classes\*\shell\Atoll.FileTools\command"; ValueType: string; ValueData: """{app}\DynamicIsland.exe"" --file-tools ""%1"""; Tasks: filetools
 ; same value the app's own "Start with Windows" switch uses, so both stay in sync
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "DynamicIsland"; \
   ValueData: """{app}\DynamicIsland.exe"""; Tasks: autostart; Flags: uninsdeletevalue
