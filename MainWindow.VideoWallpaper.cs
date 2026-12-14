@@ -59,7 +59,7 @@ public partial class MainWindow
         if (_shutDown || Settings.Safe || Settings.ReadOnly || App.TestRun) return;
         Uri uri;
         try { uri = LiveWallpaperHost.LocalVideo(path); }
-        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or UnauthorizedAccessException)
         {
             VideoWallpaperStatus.Text = L.T("Выберите доступный локальный файл MP4.");
             return;
@@ -135,7 +135,7 @@ public partial class MainWindow
     {
         if (_videoWallpaper is not { } surface) return;
         if (!surface.IsAlive || !LiveWallpaperHost.TryPrimaryArea(surface.Parent, out var area)
-            || (!area.Equals(_videoWallpaperArea) && !surface.Place(area)))
+            || ((!area.Equals(_videoWallpaperArea) || !surface.HasCorrectOrder) && !surface.Place(area)))
         {
             StopVideoWallpaper(forget: false);
             VideoWallpaperStatus.Text = L.T("Экран или рабочий стол изменился. Откройте видео снова.");

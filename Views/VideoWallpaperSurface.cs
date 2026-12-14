@@ -131,7 +131,7 @@ internal sealed class VideoWallpaperSurface : IDisposable
         const uint NoSize = 0x1, NoMove = 0x2;
         uint flags = NoSize | NoMove | NoActivate | (visible ? Show : Hide);
         if (!Native.SetWindowPos(Handle, _layer.IconView, 0, 0, 0, 0, flags | ZOrderFlag)
-            || (visible && !CheckLayerOrder()))
+            || (visible && !HasCorrectOrder))
         {
             Native.ShowWindow(Handle, 0);
             Failed(new InvalidOperationException("Explorer's wallpaper order changed."));
@@ -139,12 +139,12 @@ internal sealed class VideoWallpaperSurface : IDisposable
     }
 
     private uint ZOrderFlag => _layer.IconView == IntPtr.Zero ? NoZOrder : 0;
-    private bool CheckLayerOrder() => _layer.IconView == IntPtr.Zero
+    public bool HasCorrectOrder => _layer.IconView == IntPtr.Zero
         || (Native.IsAbove(_layer.IconView, Handle) && Native.IsAbove(Handle, _layer.Wallpaper));
 
     public bool Place(Native.RECT area) => IsAlive && Native.SetWindowPos(Handle, _layer.IconView,
         area.Left, area.Top, area.Right - area.Left, area.Bottom - area.Top, NoActivate | ZOrderFlag)
-        && CheckLayerOrder();
+        && HasCorrectOrder;
 
     [DllImport("user32.dll")]
     private static extern bool SetLayeredWindowAttributes(IntPtr hWnd, uint colorKey, byte alpha, uint flags);
