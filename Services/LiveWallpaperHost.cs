@@ -18,10 +18,20 @@ internal static class LiveWallpaperHost
         return new Uri(fullPath);
     }
 
-    internal static bool Locate(out IntPtr host, out Native.RECT area)
+    internal readonly record struct Layer(IntPtr Parent, IntPtr IconView, IntPtr Wallpaper)
     {
-        host = Native.FindVideoWallpaperLayer();
-        return TryPrimaryArea(host, out area);
+        public bool IsAlive => Native.IsWindow(Parent) && Native.IsWindow(Wallpaper)
+            && (IconView == IntPtr.Zero || (Native.IsWindow(IconView) && Native.IsAbove(IconView, Wallpaper)));
+    }
+
+    internal static bool Locate(out Layer host, out Native.RECT area)
+    {
+        area = default;
+        host = default;
+        if (!Native.TryFindVideoWallpaperLayer(out var parent, out var icons, out var wallpaper)
+            || !TryPrimaryArea(parent, out area)) return false;
+        host = new Layer(parent, icons, wallpaper);
+        return true;
     }
 
     internal static void RequestLayer()

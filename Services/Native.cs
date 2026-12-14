@@ -191,22 +191,35 @@ internal static class Native
         return IntPtr.Zero;
     }
     /// <summary>Find a wallpaper host only when its order relative to Explorer's icon view can be verified.</summary>
-    public static IntPtr FindVideoWallpaperLayer()
+    public static bool TryFindVideoWallpaperLayer(out IntPtr parent, out IntPtr iconView, out IntPtr wallpaper)
     {
+        parent = iconView = wallpaper = IntPtr.Zero;
         var desktop = DesktopWindow();
         var icons = FindWindowEx(desktop, IntPtr.Zero, "SHELLDLL_DefView", null);
         var progman = FindWindow("Progman", null);
-        if (desktop == IntPtr.Zero || icons == IntPtr.Zero || progman == IntPtr.Zero) return IntPtr.Zero;
+        if (desktop == IntPtr.Zero || icons == IntPtr.Zero || progman == IntPtr.Zero) return false;
 
         GetWindowThreadProcessId(progman, out uint shellPid);
         GetWindowThreadProcessId(desktop, out uint desktopPid);
-        if (shellPid == 0 || shellPid != desktopPid) return IntPtr.Zero;
-        // New Explorer versions place the icon view and wallpaper inside the same root, as siblings.
-        var child = FindWindowEx(desktop, icons, "WorkerW", null);
-        if (IsWallpaperLayer(child)) return child;
+        if (shellPid == 0 || shellPid != desktopPid) return false;
+
+        // The raised desktop wants our own layered child between the icon view and WorkerW.
+        const int NoRedirectionBitmap = 0x00200000;
+        if (desktop == progman && (GetWindowLong(desktop, GWL_EXSTYLE) & NoRedirectionBitmap) != 0)
+        {
+            var child = FindWindowEx(desktop, icons, "WorkerW", null);
+            if (!IsWallpaperLayer(child)) return false;
+            parent = desktop;
+            iconView = icons;
+            wallpaper = child;
+            return true;
+        }
+
         // Older Explorer versions put the wallpaper in a top-level sibling below the icon host.
         var sibling = NextWindow(desktop);
-        return IsWallpaperLayer(sibling) ? sibling : IntPtr.Zero;
+        if (!IsWallpaperLayer(sibling)) return false;
+        parent = wallpaper = sibling;
+        return true;
 
         bool IsWallpaperLayer(IntPtr candidate)
         {

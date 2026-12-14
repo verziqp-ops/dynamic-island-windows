@@ -16,14 +16,17 @@ internal sealed class VideoWallpaperSurface : IDisposable
     private bool _opened, _paused, _disposed;
 
     public IntPtr Handle => _source.IsDisposed ? IntPtr.Zero : _source.Handle;
-    public IntPtr Parent { get; }
-    public bool IsAlive => !_disposed && Handle != IntPtr.Zero && Native.IsWindow(Handle) && Native.IsWindow(Parent);
+    private readonly LiveWallpaperHost.Layer _layer;
+    private const uint NoZOrder = 0x0004, NoActivate = 0x0010, Show = 0x0040, Hide = 0x0080;
+
+    public IntPtr Parent => _layer.Parent;
+    public bool IsAlive => !_disposed && Handle != IntPtr.Zero && Native.IsWindow(Handle) && _layer.IsAlive;
     public event Action? Opened;
     public event Action<Exception> Failed = delegate { };
 
-    public VideoWallpaperSurface(IntPtr parent, Native.RECT area)
+    public VideoWallpaperSurface(LiveWallpaperHost.Layer layer, Native.RECT area)
     {
-        Parent = parent;
+        _layer = layer;
         _media = new MediaElement
         {
             LoadedBehavior = MediaState.Manual,
@@ -61,7 +64,7 @@ internal sealed class VideoWallpaperSurface : IDisposable
         const int NoActivate = 0x08000000;
         _source = new HwndSource(new HwndSourceParameters("Atoll video wallpaper")
         {
-            ParentWindow = parent,
+            ParentWindow = layer.Parent,
             WindowStyle = Child | ClipSiblings | Disabled,
             ExtendedWindowStyle = NoActivate,
             PositionX = area.Left,
@@ -72,6 +75,14 @@ internal sealed class VideoWallpaperSurface : IDisposable
 
         try
         {
+            if (layer.IconView != IntPtr.Zero)
+            {
+                const int Layered = 0x00080000;
+                var flags = Native.GetWindowLong(Handle, Native.GWL_EXSTYLE);
+                Native.SetWindowLong(Handle, Native.GWL_EXSTYLE, flags | Layered);
+                if (!SetLayeredWindowAttributes(Handle, 0, 255, 2) || !Place(area))
+                    throw new InvalidOperationException("Could not place the video below the desktop icons.");
+            }
             _source.RootVisual = new Border { Background = Brushes.Black, Child = _media };
         }
         catch
@@ -106,17 +117,37 @@ internal sealed class VideoWallpaperSurface : IDisposable
         if (_paused)
         {
             _media.Pause();
-            Native.ShowWindow(Handle, 0); // SW_HIDE: show the static wallpaper underneath.
+            SetVisibility(visible: false);
         }
         else
         {
             _media.Play();
-            Native.ShowWindow(Handle, 4); // SW_SHOWNOACTIVATE.
+            SetVisibility(visible: true);
         }
     }
 
-    public bool Place(Native.RECT area) => IsAlive && Native.SetWindowPos(Handle, IntPtr.Zero,
-        area.Left, area.Top, area.Right - area.Left, area.Bottom - area.Top, 0x0004 | 0x0010); // Preserve z-order and focus.
+    private void SetVisibility(bool visible)
+    {
+        const uint NoSize = 0x1, NoMove = 0x2;
+        uint flags = NoSize | NoMove | NoActivate | (visible ? Show : Hide);
+        if (!Native.SetWindowPos(Handle, _layer.IconView, 0, 0, 0, 0, flags | ZOrderFlag)
+            || (visible && !CheckLayerOrder()))
+        {
+            Native.ShowWindow(Handle, 0);
+            Failed(new InvalidOperationException("Explorer's wallpaper order changed."));
+        }
+    }
+
+    private uint ZOrderFlag => _layer.IconView == IntPtr.Zero ? NoZOrder : 0;
+    private bool CheckLayerOrder() => _layer.IconView == IntPtr.Zero
+        || (Native.IsAbove(_layer.IconView, Handle) && Native.IsAbove(Handle, _layer.Wallpaper));
+
+    public bool Place(Native.RECT area) => IsAlive && Native.SetWindowPos(Handle, _layer.IconView,
+        area.Left, area.Top, area.Right - area.Left, area.Bottom - area.Top, NoActivate | ZOrderFlag)
+        && CheckLayerOrder();
+
+    [DllImport("user32.dll")]
+    private static extern bool SetLayeredWindowAttributes(IntPtr hWnd, uint colorKey, byte alpha, uint flags);
 
     public void Dispose()
     {
